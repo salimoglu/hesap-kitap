@@ -10512,6 +10512,9 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   border-color:var(--green);
   box-shadow:0 0 0 1px rgba(52,201,122,0.28);
 }
+#kredi-container .kr-header,
+#kredi-container .kr-kart-ozet,
+#kredi-container .kr-abonelik-panel{flex-shrink:0;}
 #kredi-container .kr-abonelik-panel{
   width:100%;
   max-width:760px;
@@ -10520,6 +10523,9 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   border:1px solid var(--border);
   border-radius:var(--radius-md);
   overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
 }
 #kredi-container .kr-ab-baslik{
   display:flex;
@@ -10527,9 +10533,31 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   justify-content:space-between;
   gap:10px;
   padding:10px 12px;
-  background:rgba(52,201,122,0.08);
+  background:rgba(52,201,122,0.12);
   border-bottom:1px solid var(--border);
+  flex-shrink:0;
+  position:sticky;
+  top:0;
+  z-index:2;
 }
+#kredi-container .kr-ab-liste{
+  max-height:min(42vh,320px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  scrollbar-gutter:stable;
+  scrollbar-width:auto;
+  scrollbar-color:var(--border-light) var(--bg-elevated);
+  position:relative;
+  flex:0 1 auto;
+  min-height:0;
+}
+#kredi-container .kr-ab-liste::-webkit-scrollbar{width:12px;}
+#kredi-container .kr-ab-liste::-webkit-scrollbar-thumb{
+  background:var(--border-light);
+  border-radius:8px;
+  border:2px solid var(--bg-elevated);
+}
+#kredi-container .kr-ab-liste::-webkit-scrollbar-track{background:var(--bg-elevated);}
 #kredi-container .kr-ab-baslik-ad{
   font-size:12px;
   font-weight:800;
