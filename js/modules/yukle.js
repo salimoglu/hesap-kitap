@@ -1066,6 +1066,19 @@ function abOnizlemeMetin(){
   if(d.periyot==="yillik")return "Yıllık "+kpara(d.yillik)+" TL  ·  aylık karşılığı "+kpara(d.aylik)+" TL";
   return "Aylık "+kpara(d.aylik)+" TL  ·  yıllık karşılığı "+kpara(d.yillik)+" TL";
 }
+function abOdak(el){
+  if(!el)return;
+  try{el.focus({preventScroll:true});}catch(err){try{el.focus();}catch(e2){}}
+}
+function abListeHizala(){
+  var liste=$("kr-ab-liste");
+  if(!liste)return;
+  var row=liste.querySelector(".kr-ab-satir--sec");
+  if(!row){liste.scrollTop=liste.scrollHeight;return;}
+  var ust=row.offsetTop,alt=ust+row.offsetHeight;
+  if(ust<liste.scrollTop)liste.scrollTop=ust;
+  else if(alt>liste.scrollTop+liste.clientHeight)liste.scrollTop=alt-liste.clientHeight;
+}
 function abOnizlemeCanli(){
   abFormDomdan();
   var el=$("kr-ab-onizleme");
@@ -1079,7 +1092,7 @@ function abPanelHtml(top){
   h+='<span class="kr-ab-baslik-top"><span>Aylık <b>'+kpara(top.aylik)+' TL</b></span><span>Yıllık <b>'+kpara(top.yillik)+' TL</b></span></span></div>';
   if(!_ab.length)h+='<div class="kr-ab-bos">Henüz abonelik yok. Şirketi ve tutarı yazıp kaydedin.</div>';
   else{
-    h+='<div class="kr-ab-liste">';
+    h+='<div class="kr-ab-liste" id="kr-ab-liste">';
     _ab.forEach(function(k){
       var d=hkAbonelikDonusum(k.tutar,k.periyot);
       var yazilan=kpara(d.girilen)+" TL · "+(d.periyot==="yillik"?"yıllık":"aylık");
@@ -1113,8 +1126,8 @@ async function abKaydet(){
   abFormDomdan();
   var sirket=String(_abForm.sirket||"").trim();
   var tutar=abTutarOku(_abForm.tutar);
-  if(!sirket){_abHata="Şirket adını yazın.";krender();var s=$("kr-ab-sirket");if(s)s.focus();return;}
-  if(!(tutar>0)){_abHata="Tutarı yazın.";krender();var tEl=$("kr-ab-tutar");if(tEl)tEl.focus();return;}
+  if(!sirket){_abHata="Şirket adını yazın.";krender();abOdak($("kr-ab-sirket"));return;}
+  if(!(tutar>0)){_abHata="Tutarı yazın.";krender();abOdak($("kr-ab-tutar"));return;}
   tutar=Math.round(tutar*100)/100;
   var periyot=_abForm.periyot==="yillik"?"yillik":"aylik";
   _abDokunuldu=true;
@@ -1128,7 +1141,8 @@ async function abKaydet(){
   _abAcik=true;
   await kfbKaydet();
   krender();
-  var f=$("kr-ab-sirket");if(f)f.focus();
+  abListeHizala();
+  abOdak($("kr-ab-sirket"));
 }
 function krender(){
   /* Form açıkken listeyi baştan çizmek düzenleme ekranını kapatıyor. */
@@ -1226,12 +1240,12 @@ function kbagla(){
     abFormDomdan();
     _abAcik=!_abAcik;
     krender();
-    if(_abAcik){var f=$("kr-ab-sirket");if(f)f.focus();}
+    if(_abAcik)abOdak($("kr-ab-sirket"));
   });
   var abKaydetBtn=$("kr-ab-kaydet");
   if(abKaydetBtn)abKaydetBtn.addEventListener("click",function(e){e.preventDefault();abKaydet();});
   var abVaz=$("kr-ab-vazgec");
-  if(abVaz)abVaz.addEventListener("click",function(e){e.preventDefault();abFormSifirla();krender();var f=$("kr-ab-sirket");if(f)f.focus();});
+  if(abVaz)abVaz.addEventListener("click",function(e){e.preventDefault();abFormSifirla();krender();abOdak($("kr-ab-sirket"));});
   ["kr-ab-sirket","kr-ab-tutar"].forEach(function(id){
     var el=$(id);if(!el)return;
     el.addEventListener("input",abOnizlemeCanli);
@@ -1243,7 +1257,7 @@ function kbagla(){
       _abForm.periyot=btn.dataset.periyot==="yillik"?"yillik":"aylik";
       _abHata="";
       krender();
-      var t=$("kr-ab-tutar");if(t)t.focus();
+      abOdak($("kr-ab-tutar"));
     });
   });
   document.querySelectorAll(".kr-ab-duz").forEach(function(btn){
@@ -1254,7 +1268,8 @@ function kbagla(){
       _abAktif=x.id;_abHata="";_abAcik=true;
       _abForm={sirket:x.sirket,tutar:String(x.tutar).replace(".",","),periyot:x.periyot};
       krender();
-      var f=$("kr-ab-sirket");if(f)f.focus();
+      abListeHizala();
+      abOdak($("kr-ab-sirket"));
     });
   });
   document.querySelectorAll(".kr-ab-sil").forEach(function(btn){
