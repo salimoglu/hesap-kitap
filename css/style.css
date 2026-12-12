@@ -10493,3 +10493,168 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   .alt-yeni-btn{padding:7.8px 13px !important;font-size:14.3px !important;}
 }
 
+/* Kredi kartı satırındaki abonelik kaydı — borç hesabına girmez */
+#kredi-container .kr-abonelik-chip{
+  appearance:none;
+  -webkit-appearance:none;
+  text-align:left;
+  font-family:inherit;
+  color:inherit;
+  cursor:pointer;
+  border-style:dashed;
+  flex:1 1 160px;
+}
+#kredi-container .kr-abonelik-chip .kr-chip-adi,
+#kredi-container .kr-abonelik-chip .kr-chip-buay{color:var(--green);}
+#kredi-container .kr-abonelik-chip .kr-chip-buay b{font-weight:800;}
+#kredi-container .kr-abonelik-chip--acik{
+  border-style:solid;
+  border-color:var(--green);
+  box-shadow:0 0 0 1px rgba(52,201,122,0.28);
+}
+#kredi-container .kr-abonelik-panel{
+  width:100%;
+  max-width:760px;
+  margin:-4px 0 12px;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  overflow:hidden;
+}
+#kredi-container .kr-ab-baslik{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 12px;
+  background:rgba(52,201,122,0.08);
+  border-bottom:1px solid var(--border);
+}
+#kredi-container .kr-ab-baslik-ad{
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--green);
+}
+#kredi-container .kr-ab-baslik-top{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:6px 12px;
+  font-size:12px;
+  color:var(--text-secondary);
+  font-variant-numeric:tabular-nums;
+}
+#kredi-container .kr-ab-baslik-top b{color:var(--text-primary);font-weight:800;}
+#kredi-container .kr-ab-bos{padding:16px 12px;color:var(--text-muted);font-size:13px;}
+#kredi-container .kr-ab-satir{
+  display:grid;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 78px 96px auto;
+  gap:4px 8px;
+  align-items:center;
+  padding:8px 12px;
+  border-bottom:1px solid var(--border);
+}
+#kredi-container .kr-ab-satir--sec{background:rgba(52,201,122,0.08);}
+#kredi-container .kr-ab-ad{
+  font-size:13px;
+  font-weight:800;
+  color:var(--text-primary);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#kredi-container .kr-ab-yazilan{font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;}
+#kredi-container .kr-ab-hucre{display:flex;flex-direction:column;min-width:0;font-variant-numeric:tabular-nums;}
+#kredi-container .kr-ab-hucre span{
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  color:var(--text-muted);
+  line-height:1.1;
+}
+#kredi-container .kr-ab-hucre b{font-size:13px;font-weight:800;color:var(--green);line-height:1.2;}
+#kredi-container .kr-ab-hucre--yil b{color:var(--text-primary);}
+#kredi-container .kr-ab-aksiyon{display:flex;gap:2px;justify-content:flex-end;}
+#kredi-container .kr-ab-form{
+  display:grid;
+  grid-template-columns:minmax(0,1.4fr) minmax(88px,0.7fr) auto auto;
+  gap:8px;
+  align-items:center;
+  padding:10px 12px 0;
+}
+#kredi-container .kr-ab-form .field-input{min-height:40px;height:40px;padding:8px 10px;font-size:14px;}
+#kredi-container .kr-ab-periyot{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+#kredi-container .kr-ab-periyot-btn,
+#kredi-container .kr-ab-kaydet,
+#kredi-container .kr-ab-vazgec{
+  appearance:none;
+  font-family:inherit;
+  cursor:pointer;
+  border-radius:var(--radius-sm);
+  font-weight:800;
+}
+#kredi-container .kr-ab-periyot-btn{
+  min-height:40px;
+  padding:8px 10px;
+  background:var(--bg-elevated);
+  border:1px solid var(--border);
+  color:var(--text-muted);
+  font-size:12px;
+}
+#kredi-container .kr-ab-periyot-btn.active{
+  background:rgba(52,201,122,0.14);
+  border-color:var(--green);
+  color:var(--green);
+}
+#kredi-container .kr-ab-kaydet{
+  min-height:40px;
+  padding:8px 14px;
+  background:var(--gold);
+  border:none;
+  color:#1a1205;
+  font-size:13px;
+}
+#kredi-container .kr-ab-vazgec{
+  margin:0 12px;
+  background:transparent;
+  border:none;
+  color:var(--text-muted);
+  font-size:12px;
+  padding:2px 0 0;
+  text-decoration:underline;
+}
+#kredi-container .kr-ab-onizleme,
+#kredi-container .kr-ab-not,
+#kredi-container .kr-ab-hata{
+  margin:0;
+  padding:6px 12px 0;
+  font-size:12px;
+  line-height:1.4;
+}
+#kredi-container .kr-ab-onizleme{color:var(--text-secondary);font-variant-numeric:tabular-nums;}
+#kredi-container .kr-ab-hata{color:var(--red);font-weight:700;}
+#kredi-container .kr-ab-not{color:var(--text-muted);padding-bottom:12px;}
+@media (max-width:600px){
+  #kredi-container .kr-ab-baslik{flex-direction:column;align-items:flex-start;gap:4px;}
+  #kredi-container .kr-ab-baslik-top{justify-content:flex-start;}
+  #kredi-container .kr-ab-satir{
+    grid-template-columns:1fr 1fr auto;
+    grid-template-areas:
+      "ad ad aks"
+      "yaz yaz yaz"
+      "ay yil yil";
+  }
+  #kredi-container .kr-ab-ad{grid-area:ad;}
+  #kredi-container .kr-ab-yazilan{grid-area:yaz;}
+  #kredi-container .kr-ab-hucre{grid-area:ay;}
+  #kredi-container .kr-ab-hucre--yil{grid-area:yil;}
+  #kredi-container .kr-ab-aksiyon{grid-area:aks;}
+  #kredi-container .kr-ab-form{grid-template-columns:1fr;}
+  #kredi-container .kr-ab-periyot{min-width:0;width:100%;}
+  #kredi-container .kr-ab-periyot-btn{min-width:0;padding:8px 6px;}
+  #kredi-container .kr-ab-kaydet{width:100%;min-width:0;}
+}
+

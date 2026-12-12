@@ -53,6 +53,47 @@ assert("taksit toplam kurus", top === 10000, String(top));
 assert("taksit 10/2", context.hkTaksitPaylari(10, 2).join(",") === "5,5");
 assert("taksit sifir adet", context.hkTaksitPaylari(20, 0).length === 1);
 
+var aylikAb = context.hkAbonelikDonusum(50, "aylik");
+assert("abonelik aylik", aylikAb.aylik === 50 && aylikAb.yillik === 600, JSON.stringify(aylikAb));
+var yillikAb = context.hkAbonelikDonusum(1200, "yillik");
+assert("abonelik yillik", yillikAb.yillik === 1200 && Math.abs(yillikAb.aylik - 100) < 1e-9, JSON.stringify(yillikAb));
+var abTop = context.hkAbonelikToplam([{ tutar: 50, periyot: "aylik" }, { tutar: 1200, periyot: "yillik" }, null]);
+assert("abonelik toplam", abTop.aylik === 150 && abTop.yillik === 1800, JSON.stringify(abTop));
+assert("abonelik bos", context.hkAbonelikDonusum("x", "ay").aylik === 0);
+
+var abHtmlTest = (function () {
+  var dummy = {
+    value: "",
+    className: "",
+    classList: {
+      add: function () {},
+      remove: function () {},
+      toggle: function () {},
+      contains: function (c) { return c === "hidden"; }
+    },
+    style: {},
+    dataset: {},
+    addEventListener: function () {},
+    removeEventListener: function () {},
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    focus: function () {}
+  };
+  var container = { innerHTML: "" };
+  context.document.getElementById = function (id) {
+    return id === "kredi-container" ? container : dummy;
+  };
+  context.document.querySelectorAll = function () { return []; };
+  context.document.addEventListener = function () {};
+  context.document.removeEventListener = function () {};
+  return context.KrediModule.init().then(function () {
+    var html = container.innerHTML;
+    assert("abonelik karti var", html.indexOf("Abonelikler") >= 0 && html.indexOf("kr-abonelik-ac") >= 0, html.slice(0, 400));
+    assert("abonelik paneli kapali baslar", html.indexOf("kr-abonelik-panel") < 0);
+    assert("borc sifir kalir", html.indexOf("BU AY ÖDEME") >= 0 && html.indexOf(">0,00 TL<") >= 0);
+  });
+})();
+
 var kart = context.hkMetinDizisi({ 1: "Yapi", 0: "Garanti" });
 assert("kart nesne sirasi", kart.join("|") === "Garanti|Yapi", kart.join("|"));
 assert("kart dizi", context.hkMetinDizisi(["A", "", null, "B"]).join("|") === "A|B");
@@ -89,4 +130,8 @@ var detay = context.hkAlacakDuzenleBirlestir(
 assert("taksit tarih not korunur", detay.odemeler[0].tarih === "2026-03-02" && detay.odemeler[0].not === "elden" && detay.odemeler[1] === true, JSON.stringify(detay.odemeler));
 assert("bos odeme true kalir", context.hkAlacakOdemeSakla({ tarih: "", not: "  " }) === true);
 
-if (!process.exitCode) console.log("duzeltme testleri tamam");
+abHtmlTest.then(function () {
+  if (!process.exitCode) console.log("duzeltme testleri tamam");
+}).catch(function (err) {
+  fail("kredi render", err && (err.stack || err.message || String(err)));
+});

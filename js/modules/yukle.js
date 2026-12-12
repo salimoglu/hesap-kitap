@@ -30,6 +30,24 @@ function hkTaksitPaylari(toplam,adet){
   for(var i=0;i<n;i++)out.push((baz+(i===n-1?kalan:0))/100);
   return out;
 }
+/** Abonelik tutarını aylık ve yıllık karşılığıyla döndürür. Kart borcuna eklenmez. */
+function hkAbonelikDonusum(tutar, periyot){
+  var t=Number(tutar);
+  if(!isFinite(t)||t<0)t=0;
+  var yillik=periyot==="yillik";
+  return {periyot:yillik?"yillik":"aylik", girilen:t, aylik:yillik?t/12:t, yillik:yillik?t:t*12};
+}
+function hkAbonelikToplam(liste){
+  var aylik=0,yillik=0,i,d;
+  liste=liste||[];
+  for(i=0;i<liste.length;i++){
+    if(!liste[i])continue;
+    d=hkAbonelikDonusum(liste[i].tutar,liste[i].periyot);
+    aylik+=d.aylik;
+    yillik+=d.yillik;
+  }
+  return {aylik:aylik,yillik:yillik};
+}
 function vfKonumFiltreId(filtre){
   if(filtre==="el"||filtre==="elimde")return "elimde";
   if(filtre==="borc")return "borc";
@@ -801,6 +819,7 @@ return{init:binit,goster:bgoster,yukle:byukleVeCiz,excelIndir:butceExcelIndir};
 var KrediModule=(function(){
 var $=function(id){return document.getElementById(id);};
 var _h=[],_k=[],_aktif=null,_aktifTip="taksit",_duzenliSure="devam",_formTaslak=null,_ay=new Date().getMonth(),_yil=new Date().getFullYear(),_krModalKoruma=0,_krGhostTimer=0,_krListeEski=false,_krYuklendi=false;
+var _ab=[],_abAcik=false,_abAktif=null,_abHata="",_abDokunuldu=false,_abForm={sirket:"",tutar:"",periyot:"aylik"};
 var AYLAR=["Ocak","Subat","Mart","Nisan","Mayis","Haziran","Temmuz","Agustos","Eylul","Ekim","Kasim","Aralik"];
 function kpara(n){return Number(n||0).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function uid(){return "k"+Date.now()+"_"+Math.random().toString(36).substr(2,5);}
@@ -832,14 +851,30 @@ function duzenliBitisAy(h){
 async function kfbYukle(){
   if(typeof window._fbDb==="undefined"||!window._fbDb)return false;
   try{
-    var pk=await Promise.all([fbRtdbOku("kredi_harcamalar"),fbRtdbOku("kredi_kartlar")]);
+    var pk=await Promise.all([fbRtdbOku("kredi_harcamalar"),fbRtdbOku("kredi_kartlar"),fbRtdbOku("kredi_abonelikler")]);
     _h=pk[0]?Object.values(pk[0]).filter(function(h){return h&&typeof h==="object";}):[];
     _k=hkMetinDizisi(pk[1]);
+    _ab=pk[2]?Object.values(pk[2]).map(abNorm).filter(Boolean):[];
+    abSirala();
     _krYuklendi=true;
     return true;
-  }catch(e){_h=[];_k=[];return false;}
+  }catch(e){_h=[];_k=[];_ab=[];return false;}
 }
-async function kfbKaydet(){if(typeof window._fbDb==="undefined"||!window._fbDb)return;try{var obj={};_h.forEach(function(x){obj[x.id]=x;});await fbRtdbRef("kredi_harcamalar").set(obj);await fbRtdbRef("kredi_kartlar").set(_k);}catch(e){}}
+async function kfbKaydet(){
+  if(typeof window._fbDb==="undefined"||!window._fbDb)return;
+  try{
+    var obj={};
+    _h.forEach(function(x){obj[x.id]=x;});
+    var jobs=[fbRtdbRef("kredi_harcamalar").set(obj),fbRtdbRef("kredi_kartlar").set(_k)];
+    /* Okuma basarisizsa bos listeyle uzak abonelik kaydini silme. */
+    if(_krYuklendi||_abDokunuldu){
+      var abObj={};
+      _ab.forEach(function(x){abObj[x.id]=x;});
+      jobs.push(fbRtdbRef("kredi_abonelikler").set(abObj));
+    }
+    await Promise.all(jobs);
+  }catch(e){}
+}
 function taksitler(h){
   if(harTip(h)==="duzenli"){
     var aylik=parseFloat(h.tutar)||0,bas=h.basTarih,bit=duzenliBitisAy(h),r=[],i=0,ay=bas,no=1;
@@ -993,6 +1028,108 @@ function kGhostBirak(){
   document.removeEventListener("click",kGhostYut,true);
   if(_krGhostTimer){clearTimeout(_krGhostTimer);_krGhostTimer=0;}
 }
+function abUid(){return "ab"+Date.now()+"_"+Math.random().toString(36).substr(2,5);}
+function abTutarOku(v){
+  var s=String(v==null?"":v).trim().replace(/\s/g,"");
+  if(!s)return NaN;
+  if(s.indexOf(",")>=0)s=s.replace(/\./g,"").replace(",",".");
+  var n=parseFloat(s);
+  return isFinite(n)?n:NaN;
+}
+function abNorm(x){
+  if(!x||typeof x!=="object")return null;
+  var sirket=String(x.sirket||x.ad||"").trim();
+  var tutar=Number(x.tutar);
+  if(!sirket||!(tutar>0)||!isFinite(tutar))return null;
+  return {id:String(x.id||abUid()),sirket:sirket,tutar:Math.round(tutar*100)/100,periyot:x.periyot==="yillik"?"yillik":"aylik",olusturma:Number(x.olusturma)||0};
+}
+function abSirala(){
+  _ab.sort(function(a,b){
+    if(a.olusturma!==b.olusturma)return a.olusturma-b.olusturma;
+    return String(a.id).localeCompare(String(b.id));
+  });
+}
+function abFormDomdan(){
+  var s=$("kr-ab-sirket"),t=$("kr-ab-tutar");
+  if(!s&&!t)return;
+  if(s)_abForm.sirket=s.value;
+  if(t)_abForm.tutar=t.value;
+}
+function abFormSifirla(){
+  _abAktif=null;_abHata="";
+  _abForm={sirket:"",tutar:"",periyot:"aylik"};
+}
+function abOnizlemeMetin(){
+  var tutar=abTutarOku(_abForm.tutar);
+  if(!(tutar>0))return "Tutar yazınca aylık ve yıllık karşılığı burada görünür.";
+  var d=hkAbonelikDonusum(tutar,_abForm.periyot);
+  if(d.periyot==="yillik")return "Yıllık "+kpara(d.yillik)+" TL  ·  aylık karşılığı "+kpara(d.aylik)+" TL";
+  return "Aylık "+kpara(d.aylik)+" TL  ·  yıllık karşılığı "+kpara(d.yillik)+" TL";
+}
+function abOnizlemeCanli(){
+  abFormDomdan();
+  var el=$("kr-ab-onizleme");
+  if(el)el.textContent=abOnizlemeMetin();
+  if(_abHata){_abHata="";var h=$("kr-ab-hata");if(h)h.remove();}
+}
+function abPanelHtml(top){
+  var per=_abForm.periyot==="yillik"?"yillik":"aylik";
+  var h='<div class="kr-abonelik-panel" id="kr-abonelik-panel">';
+  h+='<div class="kr-ab-baslik"><span class="kr-ab-baslik-ad">Abonelikler</span>';
+  h+='<span class="kr-ab-baslik-top"><span>Aylık <b>'+kpara(top.aylik)+' TL</b></span><span>Yıllık <b>'+kpara(top.yillik)+' TL</b></span></span></div>';
+  if(!_ab.length)h+='<div class="kr-ab-bos">Henüz abonelik yok. Şirketi ve tutarı yazıp kaydedin.</div>';
+  else{
+    h+='<div class="kr-ab-liste">';
+    _ab.forEach(function(k){
+      var d=hkAbonelikDonusum(k.tutar,k.periyot);
+      var yazilan=kpara(d.girilen)+" TL · "+(d.periyot==="yillik"?"yıllık":"aylık");
+      h+='<div class="kr-ab-satir'+(_abAktif===k.id?" kr-ab-satir--sec":"")+'">';
+      h+='<div class="kr-ab-ad">'+hkEsc(k.sirket)+'</div>';
+      h+='<div class="kr-ab-yazilan">'+hkEsc(yazilan)+'</div>';
+      h+='<div class="kr-ab-hucre"><span>Aylık</span><b>'+kpara(d.aylik)+'</b></div>';
+      h+='<div class="kr-ab-hucre kr-ab-hucre--yil"><span>Yıllık</span><b>'+kpara(d.yillik)+'</b></div>';
+      h+='<div class="kr-ab-aksiyon"><button type="button" class="row-action-btn duzenle kr-ab-duz" data-id="'+hkEsc(k.id)+'" aria-label="Düzenle">&#9998;</button><button type="button" class="row-action-btn sil kr-ab-sil" data-id="'+hkEsc(k.id)+'" aria-label="Sil">&#10005;</button></div>';
+      h+='</div>';
+    });
+    h+='</div>';
+  }
+  h+='<div class="kr-ab-form">';
+  h+='<input type="text" id="kr-ab-sirket" class="field-input" placeholder="Şirket" maxlength="80" value="'+hkEsc(_abForm.sirket||"")+'" autocomplete="off"/>';
+  h+='<input type="text" id="kr-ab-tutar" class="field-input" placeholder="Tutar" inputmode="decimal" value="'+hkEsc(_abForm.tutar||"")+'" autocomplete="off"/>';
+  h+='<div class="kr-ab-periyot" role="group" aria-label="Dönem">';
+  h+='<button type="button" class="kr-ab-periyot-btn'+(per==="aylik"?" active":"")+'" data-periyot="aylik">Aylık</button>';
+  h+='<button type="button" class="kr-ab-periyot-btn'+(per==="yillik"?" active":"")+'" data-periyot="yillik">Yıllık</button>';
+  h+='</div>';
+  h+='<button type="button" class="kr-ab-kaydet" id="kr-ab-kaydet">'+(_abAktif?"Güncelle":"Kaydet")+'</button>';
+  h+='</div>';
+  h+='<p class="kr-ab-onizleme" id="kr-ab-onizleme">'+hkEsc(abOnizlemeMetin())+'</p>';
+  if(_abHata)h+='<p class="kr-ab-hata" id="kr-ab-hata">'+hkEsc(_abHata)+'</p>';
+  if(_abAktif)h+='<button type="button" class="kr-ab-vazgec" id="kr-ab-vazgec">Vazgeç</button>';
+  h+='<p class="kr-ab-not">Kart borcuna ve bu ay ödemesine eklenmez. Yıllık tutar 12’ye bölünür, aylık tutar 12 ile çarpılır.</p>';
+  h+='</div>';
+  return h;
+}
+async function abKaydet(){
+  abFormDomdan();
+  var sirket=String(_abForm.sirket||"").trim();
+  var tutar=abTutarOku(_abForm.tutar);
+  if(!sirket){_abHata="Şirket adını yazın.";krender();var s=$("kr-ab-sirket");if(s)s.focus();return;}
+  if(!(tutar>0)){_abHata="Tutarı yazın.";krender();var tEl=$("kr-ab-tutar");if(tEl)tEl.focus();return;}
+  tutar=Math.round(tutar*100)/100;
+  var periyot=_abForm.periyot==="yillik"?"yillik":"aylik";
+  _abDokunuldu=true;
+  if(_abAktif){
+    var i=_ab.findIndex(function(x){return x.id===_abAktif;});
+    if(i>=0){_ab[i].sirket=sirket;_ab[i].tutar=tutar;_ab[i].periyot=periyot;}
+  }else{
+    _ab.push({id:abUid(),sirket:sirket,tutar:tutar,periyot:periyot,olusturma:Date.now()});
+  }
+  abFormSifirla();
+  _abAcik=true;
+  await kfbKaydet();
+  krender();
+  var f=$("kr-ab-sirket");if(f)f.focus();
+}
 function krender(){
   /* Form açıkken listeyi baştan çizmek düzenleme ekranını kapatıyor. */
   if(kModalAcikMi()){
@@ -1012,7 +1149,15 @@ function krender(){
     var ko=oz.byKart[kart]||{ay:0,kalan:0};
     if(krTutarVar(ko.ay)||krTutarVar(ko.kalan))ozetKart.push({kart:kart,ko:ko});
   });
-  if(ozetKart.length){h+='<div class="kr-kart-ozet">';ozetKart.forEach(function(g){h+='<div class="kr-kart-chip"><div class="kr-chip-adi">'+hkEsc(g.kart)+'</div><div class="kr-chip-buay">Bu ay: <b>'+kpara(g.ko.ay)+' TL</b></div><div class="kr-chip-kalan">Kalan: '+kpara(g.ko.kalan)+' TL</div></div>';});h+='</div>';}
+  var abTop=hkAbonelikToplam(_ab);
+  h+='<div class="kr-kart-ozet">';
+  ozetKart.forEach(function(g){h+='<div class="kr-kart-chip"><div class="kr-chip-adi">'+hkEsc(g.kart)+'</div><div class="kr-chip-buay">Bu ay: <b>'+kpara(g.ko.ay)+' TL</b></div><div class="kr-chip-kalan">Kalan: '+kpara(g.ko.kalan)+' TL</div></div>';});
+  h+='<button type="button" class="kr-kart-chip kr-abonelik-chip'+(_abAcik?" kr-abonelik-chip--acik":"")+'" id="kr-abonelik-ac" aria-expanded="'+(_abAcik?"true":"false")+'">';
+  h+='<div class="kr-chip-adi">Abonelikler</div>';
+  h+='<div class="kr-chip-buay">Aylık: <b>'+kpara(abTop.aylik)+' TL</b></div>';
+  h+='<div class="kr-chip-kalan">Yıllık: '+kpara(abTop.yillik)+' TL</div>';
+  h+='<div class="kr-chip-tikla">'+(_abAcik?"Kapat":"Şirket ve tutar ekle")+'</div></button></div>';
+  if(_abAcik)h+=abPanelHtml(abTop);
   h+='<div class="kr-ay-bar"><button type="button" class="kr-ay-btn" id="kr-geri">&#8249;</button><span class="kr-ay-label">'+AYLAR[_ay]+" "+_yil+'</span><button type="button" class="kr-ay-btn" id="kr-ileri">&#8250;</button></div>';
   h+='<div class="kr-tablo-wrap">';
   if(!ayItems.length){h+='<div class="kr-bos">'+AYLAR[_ay]+' '+_yil+' için ödeme yok</div>';}
@@ -1052,8 +1197,8 @@ function kbagla(){
   $("kr-modal-kapat").addEventListener("click",kmodalKapat);$("kr-iptal").addEventListener("click",kmodalKapat);
   /* Karartılmış alana basmak düzenlemeyi kapatmasın; çıkış yalnız İptal ve çarpı. */
   $("kr-kaydet").addEventListener("click",kkaydet);
-  $("kr-geri").addEventListener("click",function(){if(kModalAcikMi())return;_ay--;if(_ay<0){_ay=11;_yil--;}krender();});
-  $("kr-ileri").addEventListener("click",function(){if(kModalAcikMi())return;_ay++;if(_ay>11){_ay=0;_yil++;}krender();});
+  $("kr-geri").addEventListener("click",function(){if(kModalAcikMi())return;abFormDomdan();_ay--;if(_ay<0){_ay=11;_yil--;}krender();});
+  $("kr-ileri").addEventListener("click",function(){if(kModalAcikMi())return;abFormDomdan();_ay++;if(_ay>11){_ay=0;_yil++;}krender();});
   document.querySelectorAll(".kr-tip-btn[data-tip]").forEach(function(btn){btn.addEventListener("click",function(){kTipGoster(btn.dataset.tip);kFormTaslakKaydet();});});
   document.querySelectorAll(".kr-sure-btn[data-sure]").forEach(function(btn){btn.addEventListener("click",function(){kDuzenliSureGoster(btn.dataset.sure);kFormTaslakKaydet();});});
   ["kr-kart","kr-aciklama","kr-tutar","kr-taksit","kr-bastarihi","kr-duzenli-bas","kr-duzenli-ay"].forEach(function(id){
@@ -1075,6 +1220,55 @@ function kbagla(){
     _h=_h.filter(function(x){return x.id!==btn.dataset.id;});
     kfbKaydet();krender();
   });});
+  var abAc=$("kr-abonelik-ac");
+  if(abAc)abAc.addEventListener("click",function(e){
+    e.preventDefault();
+    abFormDomdan();
+    _abAcik=!_abAcik;
+    krender();
+    if(_abAcik){var f=$("kr-ab-sirket");if(f)f.focus();}
+  });
+  var abKaydetBtn=$("kr-ab-kaydet");
+  if(abKaydetBtn)abKaydetBtn.addEventListener("click",function(e){e.preventDefault();abKaydet();});
+  var abVaz=$("kr-ab-vazgec");
+  if(abVaz)abVaz.addEventListener("click",function(e){e.preventDefault();abFormSifirla();krender();var f=$("kr-ab-sirket");if(f)f.focus();});
+  ["kr-ab-sirket","kr-ab-tutar"].forEach(function(id){
+    var el=$(id);if(!el)return;
+    el.addEventListener("input",abOnizlemeCanli);
+    el.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();abKaydet();}});
+  });
+  document.querySelectorAll(".kr-ab-periyot-btn").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      abFormDomdan();
+      _abForm.periyot=btn.dataset.periyot==="yillik"?"yillik":"aylik";
+      _abHata="";
+      krender();
+      var t=$("kr-ab-tutar");if(t)t.focus();
+    });
+  });
+  document.querySelectorAll(".kr-ab-duz").forEach(function(btn){
+    btn.addEventListener("click",function(e){
+      e.preventDefault();
+      var x=_ab.find(function(k){return k.id===btn.dataset.id;});
+      if(!x)return;
+      _abAktif=x.id;_abHata="";_abAcik=true;
+      _abForm={sirket:x.sirket,tutar:String(x.tutar).replace(".",","),periyot:x.periyot};
+      krender();
+      var f=$("kr-ab-sirket");if(f)f.focus();
+    });
+  });
+  document.querySelectorAll(".kr-ab-sil").forEach(function(btn){
+    btn.addEventListener("click",function(e){
+      e.preventDefault();
+      var x=_ab.find(function(k){return k.id===btn.dataset.id;});
+      if(!x)return;
+      if(!confirm(x.sirket+" silinsin mi?"))return;
+      _abDokunuldu=true;
+      _ab=_ab.filter(function(k){return k.id!==x.id;});
+      if(_abAktif===x.id)abFormSifirla();
+      kfbKaydet();krender();
+    });
+  });
 }
 function kmodalAc(id,tipOpt){
   _aktif=id;
