@@ -75,6 +75,7 @@ var HK_TANITIM = (function () {
       ipuclari: [
         "Alisveris taksiti: toplam tutari taksit sayisina bolun.",
         "Duzenli odeme: abonelik ve aylik sabit odemeler icin aylik tutar girin.",
+        "Abonelikler karti yalnizca kayittir. Aylik veya yillik tutar yazinca digeri hesaplanir; bu ay odemesine ve kalan borca eklenmez.",
       ],
     },
     alacaklar: {
