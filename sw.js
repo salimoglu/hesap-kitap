@@ -4,7 +4,7 @@ const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
   BASE + "/index.html",
-  BASE + "/css/style.css?v=20261213abonelik",
+  BASE + "/css/style.css?v=20261213hizali",
   BASE + "/js/hk-version.js?v=1.93",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
