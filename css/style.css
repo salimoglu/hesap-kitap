@@ -10578,11 +10578,12 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
 #kredi-container .kr-ab-bos{padding:16px 12px;color:var(--text-muted);font-size:13px;}
 #kredi-container .kr-ab-satir{
   display:grid;
-  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 78px 96px auto;
-  gap:4px 8px;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,2fr) auto;
+  gap:2px 10px;
   align-items:center;
-  padding:8px 12px;
+  padding:5px 12px;
   border-bottom:1px solid var(--border);
+  min-height:0;
 }
 #kredi-container .kr-ab-satir--sec{background:rgba(52,201,122,0.08);}
 #kredi-container .kr-ab-ad{
@@ -10592,9 +10593,34 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
+  line-height:1.25;
 }
-#kredi-container .kr-ab-yazilan{font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;}
-#kredi-container .kr-ab-hucre{display:flex;flex-direction:column;min-width:0;font-variant-numeric:tabular-nums;}
+#kredi-container .kr-ab-meta{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:2px 12px;
+  min-width:0;
+}
+#kredi-container .kr-ab-yazilan{
+  font-size:11px;
+  color:var(--text-muted);
+  font-variant-numeric:tabular-nums;
+  line-height:1.25;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  max-width:100%;
+}
+#kredi-container .kr-ab-hucre{
+  display:inline-flex;
+  flex-direction:row;
+  align-items:baseline;
+  gap:4px;
+  min-width:0;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 #kredi-container .kr-ab-hucre span{
   font-size:9px;
   font-weight:800;
@@ -10603,9 +10629,10 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   color:var(--text-muted);
   line-height:1.1;
 }
-#kredi-container .kr-ab-hucre b{font-size:13px;font-weight:800;color:var(--green);line-height:1.2;}
+#kredi-container .kr-ab-hucre b{font-size:12px;font-weight:800;color:var(--green);line-height:1.2;}
 #kredi-container .kr-ab-hucre--yil b{color:var(--text-primary);}
-#kredi-container .kr-ab-aksiyon{display:flex;gap:2px;justify-content:flex-end;}
+#kredi-container .kr-ab-aksiyon{display:flex;gap:2px;justify-content:flex-end;align-items:center;}
+#kredi-container .kr-ab-aksiyon .row-action-btn{padding:2px 3px;font-size:12px;line-height:1;}
 #kredi-container .kr-ab-form{
   display:grid;
   grid-template-columns:minmax(0,1.4fr) minmax(88px,0.7fr) auto auto;
@@ -10666,19 +10693,28 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
 #kredi-container .kr-ab-hata{color:var(--red);font-weight:700;}
 #kredi-container .kr-ab-not{color:var(--text-muted);padding-bottom:12px;}
 @media (max-width:600px){
-  #kredi-container .kr-ab-baslik{flex-direction:column;align-items:flex-start;gap:4px;}
+  #kredi-container .kr-ab-baslik{flex-direction:column;align-items:flex-start;gap:4px;padding:8px 10px;}
   #kredi-container .kr-ab-baslik-top{justify-content:flex-start;}
-  #kredi-container .kr-ab-satir{
-    grid-template-columns:1fr 1fr auto;
-    grid-template-areas:
-      "ad ad aks"
-      "yaz yaz yaz"
-      "ay yil yil";
+  #kredi-container .kr-ab-liste{
+    scrollbar-gutter:auto;
+    max-height:min(48vh,360px);
   }
-  #kredi-container .kr-ab-ad{grid-area:ad;}
-  #kredi-container .kr-ab-yazilan{grid-area:yaz;}
-  #kredi-container .kr-ab-hucre{grid-area:ay;}
-  #kredi-container .kr-ab-hucre--yil{grid-area:yil;}
+  #kredi-container .kr-ab-satir{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:
+      "ad aks"
+      "meta meta";
+    gap:0 6px;
+    padding:3px 10px;
+  }
+  #kredi-container .kr-ab-ad{grid-area:ad;font-size:12px;}
+  #kredi-container .kr-ab-meta{
+    grid-area:meta;
+    gap:0 10px;
+  }
+  #kredi-container .kr-ab-yazilan{font-size:10px;}
+  #kredi-container .kr-ab-hucre{gap:3px;}
+  #kredi-container .kr-ab-hucre b{font-size:11px;}
   #kredi-container .kr-ab-aksiyon{grid-area:aks;}
   #kredi-container .kr-ab-form{grid-template-columns:1fr;}
   #kredi-container .kr-ab-periyot{min-width:0;width:100%;}
