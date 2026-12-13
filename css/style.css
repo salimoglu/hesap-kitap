@@ -10578,7 +10578,7 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
 #kredi-container .kr-ab-bos{padding:16px 12px;color:var(--text-muted);font-size:13px;}
 #kredi-container .kr-ab-satir{
   display:grid;
-  grid-template-columns:minmax(0,1.15fr) minmax(0,2fr) auto;
+  grid-template-columns:minmax(0,1.15fr) minmax(9.5em,1.1fr) minmax(6.75em,auto) minmax(7.25em,auto) auto;
   gap:2px 10px;
   align-items:center;
   padding:5px 12px;
@@ -10595,13 +10595,6 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   white-space:nowrap;
   line-height:1.25;
 }
-#kredi-container .kr-ab-meta{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:baseline;
-  gap:2px 12px;
-  min-width:0;
-}
 #kredi-container .kr-ab-yazilan{
   font-size:11px;
   color:var(--text-muted);
@@ -10610,12 +10603,12 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
-  max-width:100%;
 }
 #kredi-container .kr-ab-hucre{
-  display:inline-flex;
+  display:flex;
   flex-direction:row;
   align-items:baseline;
+  justify-content:flex-end;
   gap:4px;
   min-width:0;
   font-variant-numeric:tabular-nums;
@@ -10700,22 +10693,19 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
     max-height:min(48vh,360px);
   }
   #kredi-container .kr-ab-satir{
-    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-columns:minmax(0,1.25fr) minmax(5.6em,0.95fr) minmax(6.1em,1fr) auto;
     grid-template-areas:
-      "ad aks"
-      "meta meta";
-    gap:0 6px;
+      "ad ad ad aks"
+      "yaz ay yil aks";
+    gap:0 8px;
     padding:3px 10px;
   }
   #kredi-container .kr-ab-ad{grid-area:ad;font-size:12px;}
-  #kredi-container .kr-ab-meta{
-    grid-area:meta;
-    gap:0 10px;
-  }
-  #kredi-container .kr-ab-yazilan{font-size:10px;}
-  #kredi-container .kr-ab-hucre{gap:3px;}
+  #kredi-container .kr-ab-yazilan{grid-area:yaz;font-size:10px;}
+  #kredi-container .kr-ab-hucre{grid-area:ay;gap:3px;justify-content:flex-start;}
+  #kredi-container .kr-ab-hucre--yil{grid-area:yil;}
   #kredi-container .kr-ab-hucre b{font-size:11px;}
-  #kredi-container .kr-ab-aksiyon{grid-area:aks;}
+  #kredi-container .kr-ab-aksiyon{grid-area:aks;align-self:center;}
   #kredi-container .kr-ab-form{grid-template-columns:1fr;}
   #kredi-container .kr-ab-periyot{min-width:0;width:100%;}
   #kredi-container .kr-ab-periyot-btn{min-width:0;padding:8px 6px;}

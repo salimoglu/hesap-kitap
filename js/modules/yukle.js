@@ -1098,11 +1098,9 @@ function abPanelHtml(top){
       var yazilan=kpara(d.girilen)+" TL · "+(d.periyot==="yillik"?"yıllık":"aylık");
       h+='<div class="kr-ab-satir'+(_abAktif===k.id?" kr-ab-satir--sec":"")+'">';
       h+='<div class="kr-ab-ad">'+hkEsc(k.sirket)+'</div>';
-      h+='<div class="kr-ab-meta">';
-      h+='<span class="kr-ab-yazilan">'+hkEsc(yazilan)+'</span>';
-      h+='<span class="kr-ab-hucre"><span>Aylık</span><b>'+kpara(d.aylik)+'</b></span>';
-      h+='<span class="kr-ab-hucre kr-ab-hucre--yil"><span>Yıllık</span><b>'+kpara(d.yillik)+'</b></span>';
-      h+='</div>';
+      h+='<div class="kr-ab-yazilan">'+hkEsc(yazilan)+'</div>';
+      h+='<div class="kr-ab-hucre"><span>Aylık</span><b>'+kpara(d.aylik)+'</b></div>';
+      h+='<div class="kr-ab-hucre kr-ab-hucre--yil"><span>Yıllık</span><b>'+kpara(d.yillik)+'</b></div>';
       h+='<div class="kr-ab-aksiyon"><button type="button" class="row-action-btn duzenle kr-ab-duz" data-id="'+hkEsc(k.id)+'" aria-label="Düzenle">&#9998;</button><button type="button" class="row-action-btn sil kr-ab-sil" data-id="'+hkEsc(k.id)+'" aria-label="Sil">&#10005;</button></div>';
       h+='</div>';
     });
