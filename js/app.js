@@ -588,6 +588,7 @@
     if (modulIzinli("muhtac") && typeof MuhtacModule !== "undefined") jobs.push(MuhtacModule.init());
     if (modulIzinli("verilen-altin") && typeof VerilenAltinlarModule !== "undefined") jobs.push(VerilenAltinlarModule.init());
     if (jobs.length) await Promise.all(jobs);
+    if (modulIzinli("islemler")) await YaklasanModule.init();
   }
 
   const tabBtnler = document.querySelectorAll(".tab-btn");
@@ -607,6 +608,7 @@
   function modulAc(tabId) {
     if (!modulIzinli(tabId)) return;
     if (tabId === "islemler") {
+      YaklasanModule.ciz();
       if (typeof IslemlerModule !== "undefined") IslemlerModule.init();
       if (typeof ButceModule !== "undefined" && typeof ButceModule.goster === "function") {
         ButceModule.goster();

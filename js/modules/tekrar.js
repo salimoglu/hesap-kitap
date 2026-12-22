@@ -110,6 +110,7 @@ var TekrarModule = (function () {
 
   /* —— Bekleyenler karti —— */
   function ciz(zorla) {
+    YaklasanModule.ciz();
     var c = $("tekrar-bekleyen");
     if (!c) return;
     /* Tutar yazilirken kutu elden gitmesin */
@@ -266,5 +267,10 @@ var TekrarModule = (function () {
     ciz();
   }
 
-  return { init: init, bekleyenler: bekleyenler, siradaki: siradaki, islemNo: islemNo };
+  /** Yaklasan odemeler kutusu icin, gorunen adiyla */
+  function liste() {
+    return _liste.map(function (t) { return Object.assign({}, t, { ad: t.aciklama || kategoriAdi(t) }); });
+  }
+
+  return { init: init, bekleyenler: bekleyenler, siradaki: siradaki, islemNo: islemNo, liste: liste, ayEkle: ayEkle, gunTarihi: gunTarihi };
 })();

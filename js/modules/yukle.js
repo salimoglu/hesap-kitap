@@ -1557,7 +1557,19 @@ async function kkaydet(){
   await kfbKaydet();kmodalKapat();krender();
 }
 async function kinit(){await kfbYukle();krender();}
-return{init:kinit,ayBorcRapor:ayBorcRapor};
+/** Ayin kart bazinda odemesi; kuruslar Kredi K. sekmesiyle ayni */
+function ayKartlar(ay){
+  var m={};
+  _h.forEach(function(h){
+    var t=0;
+    if(harTip(h)==="duzenli")t=harcamaAyTutari(h,ay);
+    else taksitler(h).forEach(function(x){if(x.ay===ay)t+=x.tutar;});
+    var ad=String(h.kart||"").trim()||"Kart";
+    if(t)m[ad]=(m[ad]||0)+t;
+  });
+  return Object.keys(m).map(function(ad){return{ad:ad,tutar:m[ad]};});
+}
+return{init:kinit,ayBorcRapor:ayBorcRapor,ayKartlar:ayKartlar};
 })();
 
 
