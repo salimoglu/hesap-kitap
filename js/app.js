@@ -172,6 +172,7 @@
     try {
       if (typeof fbRtdbOturumHazir === "function") await fbRtdbOturumHazir();
       if (typeof fbKimlikTokenAl === "function") await fbKimlikTokenAl(false);
+      HK_KUYRUK.hepsiniGonder();
       var scopeHazir = hkScopeHazir(u && u.uid);
       if (scopeHazir) {
         if (typeof fbVerileriYukle !== "undefined") await fbVerileriYukle();
@@ -191,6 +192,7 @@
         }
       }
       if (syncEl) syncEl.textContent = "\u2713";
+      HK_KUYRUK.goster();
       return true;
     } catch (e) {
       if (syncEl) syncEl.textContent = "";

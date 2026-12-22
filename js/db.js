@@ -278,11 +278,14 @@ async function kategorileriBulutaYaz() {
   } catch (e) {}
 }
 
+/** Iki cihaz internetsizken ayni numarayi vermesin diye zaman tabanli kimlik. */
+function hkYeniId() { return Date.now() * 1000 + Math.floor(Math.random() * 1000); }
+
 var IslemlerDB = {
   getAll: async function() { await openDB(); return getAll(tx(STORES.ISLEMLER, "readonly")); },
   add: async function(islem) {
     await openDB();
-    var id = await promisify(tx(STORES.ISLEMLER, "readwrite").add(Object.assign({}, islem, { olusturma: Date.now() })));
+    var id = await promisify(tx(STORES.ISLEMLER, "readwrite").add(Object.assign({}, islem, { id: hkYeniId(), olusturma: Date.now() })));
     var eklenen = await promisify(tx(STORES.ISLEMLER, "readonly").get(id));
     if (typeof fbIslemEkle !== "undefined") fbIslemEkle(Object.assign({}, eklenen, { id: id }));
     hkIslemlerBildir();
@@ -363,7 +366,7 @@ var KategorilerDB = {
       }
     }
     if (dup) return dup.id;
-    var kayit = Object.assign({}, kat, { grup: g, ad: a });
+    var kayit = Object.assign({}, kat, { id: hkYeniId(), grup: g, ad: a });
     var id = await promisify(tx(STORES.KATEGORILER, "readwrite").add(kayit));
     await kategorileriBulutaYaz();
     hkKategorilerBildir();
