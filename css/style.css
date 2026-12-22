@@ -10794,3 +10794,32 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
 .bt-esle-ad b { display: block; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .bt-esle-satir select { flex: 1 1 60%; min-width: 0; width: auto; min-height: 40px; padding: 6px 8px; font-size: 13px; }
 .bt-esle-sabit { flex: 1 1 60%; font-size: 12px; color: var(--text-muted); }
+
+/* —— Tekrarlayan islemler —— */
+.tekrar-bekleyen { flex-shrink: 0; max-height: 40vh; overflow-y: auto; padding: 8px 10px; background: rgba(240, 184, 64, 0.08); border-bottom: 1px solid var(--gold); }
+.tk-bas { display: flex; align-items: center; justify-content: space-between; min-height: 30px; font-size: 12px; font-weight: 800; color: var(--gold); }
+.tk-satir { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.tk-satir + .tk-satir { border-top: 1px solid var(--border); }
+.tk-bilgi { flex: 1; min-width: 0; }
+.tk-bilgi b, .tk-bilgi span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-bilgi b { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.tk-bilgi span { font-size: 11px; color: var(--text-secondary); }
+.tk-tutar { width: 88px; height: 36px; padding: 0 8px; box-sizing: border-box; text-align: right; font-family: var(--font-body); font-size: 16px; font-weight: 700; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none; }
+.tk-tutar:focus { border-color: var(--gold); }
+.tk-tutar::-webkit-inner-spin-button { -webkit-appearance: none; }
+.tk-tutar.gelir, .tk-tl.gelir { color: var(--green); }
+.tk-tutar.gider, .tk-tl.gider { color: var(--red); }
+.tk-ekle, .tk-atla, .tk-hepsi { min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); font-family: var(--font-body); font-size: 12px; font-weight: 800; cursor: pointer; }
+.tk-ekle { border: 1px solid var(--gold); background: var(--gold); color: #1a1205; }
+.tk-atla, .tk-hepsi { border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); }
+.tk-kayit .tk-bilgi span { white-space: normal; }
+.tk-kayit { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.tk-kayit .row-action-btn { flex-shrink: 0; min-width: 36px; min-height: 36px; opacity: 1; }
+.tk-tl { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.tk-bos { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.tk-form-baslik { font-size: 13px; font-weight: 800; color: var(--gold); }
+.tk-cift { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tk-cift .field-group { min-width: 0; }
+.tk-cift .field-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.tk-hata { margin: 0; font-size: 13px; font-weight: 700; color: var(--red); }
+.tk-hata:empty { display: none; }

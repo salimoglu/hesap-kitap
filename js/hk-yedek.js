@@ -8,7 +8,7 @@
   var ONCEKI = "geri-yukleme-oncesi"; /* IndexedDB "ayarlar" anahtari */
   var EN_BUYUK = 15 * 1024 * 1024;
   var ADLAR = {
-    islemler: "İşlemler", kategoriler: "Kategoriler", arabam: "Arabam", alacaklar: "Alacaklar", borclar: "Borçlar",
+    islemler: "İşlemler", tekrarlar: "Tekrarlayan işlemler", kategoriler: "Kategoriler", arabam: "Arabam", alacaklar: "Alacaklar", borclar: "Borçlar",
     kredi_harcamalar: "Kredi kartı harcamaları", kredi_kartlar: "Kredi kartları", kredi_abonelikler: "Abonelikler",
     urunler: "Ürünler", urun: "Ürünler (eski)", cocugum: "Çocuğum", cocugum_cocuklar: "Çocuklar", altin_kayitlar: "Altın",
     vefa2: "Vefa", vefa: "Vefa (eski)", muhtac: "Muhtaç", verilen_altinlar: "Verilen altınlar",

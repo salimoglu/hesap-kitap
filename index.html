@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="dns-prefetch" href="https://hesap-kitap-234d1.firebaseapp.com" />
-  <link rel="stylesheet" href="css/style.css?v=20261222gercek" />
+  <link rel="stylesheet" href="css/style.css?v=20261222tekrar" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" /></noscript>
   <style>
@@ -231,7 +231,10 @@
               <div class="islemler-panel-head islem-sol-head">
                 <div class="islemler-kol-baslik">
                   <span class="islemler-kol-ad">&#304;&#351;lemler</span>
-                  <span class="islemler-kol-ay" id="islem-sol-ay"></span>
+                  <div class="islemler-kol-nav">
+                    <span class="islemler-kol-ay" id="islem-sol-ay"></span>
+                    <button type="button" class="butce-rapor-btn" id="tekrar-ac" title="Her ay tekrarlanan i&#351;lemler">&#8635; Tekrarlayan</button>
+                  </div>
                 </div>
                 <div class="ozet-bar islem-sol-ozet">
                 <div class="ozet-item"><span class="ozet-label">Gelir</span><span class="ozet-val gelir" id="total-gelir">0,00</span></div>
@@ -264,6 +267,7 @@
                 <button type="button" class="islem-ara-kapat" id="islem-ara-kapat" title="Aramay&#305; kapat" aria-label="Aramay&#305; kapat">&#10005;</button>
               </div>
               <div id="filtre-kat-chip" class="filtre-kat-chip hidden" aria-live="polite"></div>
+              <div id="tekrar-bekleyen" class="tekrar-bekleyen hidden"></div>
               <div class="islem-scroll" id="islem-list">
                 <div class="empty-state" id="empty-state">
                   <span class="empty-icon">&#128221;</span>
@@ -507,6 +511,47 @@
     </div>
   </div>
 
+  <div id="modal-tekrar" class="modal-overlay hidden">
+    <div class="modal-box" role="dialog" aria-labelledby="tk-baslik">
+      <div class="modal-header">
+        <h2 class="modal-title" id="tk-baslik">Tekrarlayan i&#351;lemler</h2>
+        <button type="button" class="modal-close" id="tk-kapat" aria-label="Kapat">&#10005;</button>
+      </div>
+      <div class="modal-body">
+        <p class="tk-bos">G&#252;n&#252; gelince &#304;&#351;lemler listesinin &#252;st&#252;nde sorulur. Siz &#8220;Ekle&#8221; demeden kaydedilmez.</p>
+        <div id="tk-liste"></div>
+        <div class="tk-form-baslik" id="tk-form-baslik">Yeni ekle</div>
+        <div class="tip-toggle">
+          <button type="button" class="tip-btn active" data-tip="gider" id="tk-gider">Gider</button>
+          <button type="button" class="tip-btn" data-tip="gelir" id="tk-gelir">Gelir</button>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="tk-kat">Kategori</label>
+          <select id="tk-kat" class="field-select"></select>
+        </div>
+        <div class="tk-cift">
+          <div class="field-group">
+            <label class="field-label" for="tk-tutar">Tutar (TL)</label>
+            <input type="number" id="tk-tutar" class="field-input" placeholder="0,00" min="0" step="0.01" inputmode="decimal" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tk-tarih">&#304;lk tarih</label>
+            <input type="date" id="tk-tarih" class="field-input" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="tk-aciklama">A&#231;&#305;klama</label>
+          <input type="text" id="tk-aciklama" class="field-input" placeholder="&#304;ste&#287;e ba&#287;l&#305;, &#246;rn: Ev kiras&#305;" maxlength="100" autocomplete="off" />
+        </div>
+        <p class="tk-hata" id="tk-hata" role="alert"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary hidden" id="tk-vazgec">Vazge&#231;</button>
+        <button type="button" class="btn-primary" id="tk-kaydet">Ekle</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-bt-satir" class="modal-overlay hidden">
     <div class="modal-box modal-sm">
       <div class="modal-header">
@@ -594,7 +639,7 @@
   <script defer src="js/vendor/firebase-app-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-database-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-auth-compat-10.14.1.js"></script>
-  <script defer src="js/hk-version.js?v=2.7"></script>
+  <script defer src="js/hk-version.js?v=2.8"></script>
   <script defer src="js/hk-xlsx.js?v=20261020vefaexcel"></script>
   <script defer src="js/hk-foto.js?v=20261222foto"></script>
   <script defer src="js/hk-erisim.js?v=20261115duzelt"></script>
@@ -611,10 +656,11 @@
   <script defer src="js/modules/urun.js?v=20261222gerial"></script>
   <script defer src="js/modules/cocugum.js?v=20261222gerial"></script>
   <script defer src="js/modules/arabam.js?v=20261222gerial"></script>
+  <script defer src="js/modules/tekrar.js?v=20261222tekrar"></script>
   <script defer src="js/modules/birikim.js?v=20261222gerial"></script>
   <script defer src="js/modules/verilen-altinlar.js?v=20261222gerial"></script>
-  <script defer src="js/hk-yedek.js?v=20261222yedek"></script>
-  <script defer src="js/app.js?v=20261222yedek"></script>
+  <script defer src="js/hk-yedek.js?v=20261222tekrar"></script>
+  <script defer src="js/app.js?v=20261222tekrar"></script>
 </body>
 </html>
 
