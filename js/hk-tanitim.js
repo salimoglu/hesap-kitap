@@ -48,13 +48,12 @@ var HK_TANITIM = (function () {
       ozet:
         "BIRIKIM grubundaki islemleriniz burada toplanir. Altin, BES, fon ve nakit birikimlerinizi tek ekranda izleyin.",
       ipuclari: [
-        "Birikim kalemi eklemek icin once Islemeler'den BIRIKIM kategorisine islem girin.",
-        "Kategori yonetiminden yeni birikim turleri tanimlayabilirsiniz.",
-        "Ustteki BES kartina kimin adina odediginizi ve aylik tutari yazin. Bu bilgi sadece hatirlatmadir; alttaki birikim kartlarina eklenmez.",
-        "Yillik ozet, o yilin birikim/gelir oranini ve her birikim turunun yil icindeki payini gosterir.",
-        "Aylik ozet, o ayin birikim/gelir oranini ve her birikim turunun ay icindeki payini gosterir.",
-        "Sol ustteki toplam, ilk birikim kaydindan bu yana biriken tutari gosterir.",
-        "Donustur ile birikimleri baska bir birikime aktarin. Kayittaki tutardan fazlasini da yazabilirsiniz. Donusum olustuktan sonra ev kartindaki Baska birikimden ekle ile eski birikimden tutar ekleyebilirsiniz; ilk seferde hepsini girmek zorunda degilsiniz.",
+        "+ Ekle ile birikime para koyun veya cekin. Islemler'e de yaz acikken kayit iki yerde birden gorunur.",
+        "Islemler'de BIRIKIM kategorisine girilen gider birikime eklenir, gelir birikimden duser.",
+        "Bir birikime dokununca kayitlari acilir. Kayda dokunarak duzeltebilir veya silebilirsiniz.",
+        "Donem ozeti her ayin ve yilin birikimini, gelire oranini ve kalemlerini gosterir.",
+        "Donustur ile birikimi baska bir birikime aktarin. Elinize gecen tutar kayittakinden fazlaysa fark deger artisi sayilir.",
+        "BES hatirlatmasina kimin adina ayda ne kadar odediginizi yazin. Birikim toplamina eklenmez.",
       ],
     },
     arabam: {
