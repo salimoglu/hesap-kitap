@@ -199,7 +199,7 @@ function bolumToplam(d,bKey){
   return bolumSatirIds(bKey).reduce(function(s,k){return s+(d[k]||0);},0);
 }
 function bpara(n){return Number(n||0).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});}
-function bpct(n,t){if(!t)return"0,00";return((n/t)*100).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function bpct(n,t){var y=t?Math.round(n/t*10000)/100:0;return(y<0?"-":"")+"%"+Math.abs(y).toLocaleString("tr-TR",{maximumFractionDigits:2});}
 function uid(){return "o"+Date.now()+"_"+Math.random().toString(36).substr(2,5);}
 function hesapla(){
   YAPI.forEach(function(b){
@@ -794,7 +794,7 @@ function brender(){
     '<div class="ozet-sep"></div>'+
     '<div class="ozet-item"><span class="ozet-label">Kalan</span><span class="ozet-val net" id="bt-head-kalan">'+bpara(hr)+'</span></div>'+
     '</div>';
-  var h='<div class="butce-tablo-wrap"><table class="butce-tablo"><thead><tr><th></th><th class="bt-col-label">KATEGORİ</th><th class="bt-col-tutar">PLAN</th><th class="bt-col-pct">%</th><th></th></tr></thead><tbody>';
+  var h='<div class="butce-tablo-wrap"><table class="butce-tablo"><thead><tr><th></th><th class="bt-col-label">KATEGORİ</th><th class="bt-col-tutar">PLAN</th><th class="bt-col-pct" title="Planın, toplam planlanan gelire oranı">GELİRİN<br>%\'Sİ</th><th></th></tr></thead><tbody>';
   YAPI.forEach(function(bolum){
     var bKey=bolum.b;
     h+='<tr class="bt-bolum-baslik"><td colspan="5">'+bolum.t+'</td></tr>';
