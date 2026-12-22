@@ -1,19 +1,20 @@
 // sw.js — Network First: her zaman gunceli al, cache sadece fallback
-const CACHE = "hesap-kitap-v294";
+const CACHE = "hesap-kitap-v295";
 const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
   BASE + "/index.html",
   BASE + "/css/style.css?v=20261222foto",
-  BASE + "/js/hk-version.js?v=1.97",
+  BASE + "/js/hk-version.js?v=1.98",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-foto.js?v=20261222foto",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
   BASE + "/js/hk-tanitim.js?v=20261212abone",
   BASE + "/js/hk-ayarlar.js?v=20261011vefa",
-  BASE + "/js/app.js?v=20261222hesap",
-  BASE + "/js/firebase.js?v=20261222hesap",
-  BASE + "/js/db.js?v=20261222hesap",
+  BASE + "/js/app.js?v=20261222kuyruk",
+  BASE + "/js/hk-kuyruk.js?v=20261222kuyruk",
+  BASE + "/js/firebase.js?v=20261222kuyruk",
+  BASE + "/js/db.js?v=20261222kuyruk",
   BASE + "/js/modules/islemler.js?v=20261115duzelt",
   BASE + "/js/modules/birikim.js?v=20261222hesap",
   BASE + "/js/modules/verilen-altinlar.js?v=20261222hesap",
