@@ -7,7 +7,7 @@ const IslemlerModule = (() => {
   let _iozAy=new Date().getMonth(), _iozYil=new Date().getFullYear();
   let _iozSeciliGrup={gider:null,gelir:null};
   let _iozSeciliKatIslem={tip:null,kat:null};
-  let _listeKatFiltre=null; /* {tip,kat} — ozetten secilen kategori, sol listeyi daraltir */
+  let _listeKatFiltre=null; /* {tip,kat} — ozetten veya Birikim'den secilen kategori, sol listeyi daraltir; tip null ise ikisi de */
   let _iozGunSeciliGrup={gider:null,gelir:null};
   let _iozGunSeciliKatIslem={tip:null,kat:null};
   let _iozYilSeciliGrup={gider:null,gelir:null};
@@ -32,6 +32,12 @@ const IslemlerModule = (() => {
     }
     _gorunumKatCache[k]=out;
     return out;
+  }
+
+  /** Kategori BİRİKİM grubundaysa birikimin adı, değilse "" */
+  function birikimAdi(katTam){
+    var d=katTam.indexOf(" - ");
+    return d>0&&HKKategori.isBirikimGrup(katTam.slice(0,d))?katTam.slice(d+3):"";
   }
 
   function katNormKey(grup, ad) {
@@ -300,12 +306,30 @@ const IslemlerModule = (() => {
       return;
     }
     var ad=iozKatAdKisa(_listeKatFiltre.kat);
-    var tipLbl=_listeKatFiltre.tip==="gelir"?"Gelir":"Gider";
+    var bk=birikimAdi(_listeKatFiltre.kat);
+    var tipLbl=!_listeKatFiltre.tip?"Birikim":_listeKatFiltre.tip==="gelir"?"Gelir":"Gider";
     chip.classList.remove("hidden");
     chip.innerHTML='<span class="filtre-kat-chip-txt">'+esc(tipLbl)+': '+esc(ad)+'</span>'+
+      (bk?'<button type="button" class="filtre-kat-chip-git" id="filtre-kat-chip-git">Birikimi aç &#8250;</button>':'')+
       '<button type="button" class="filtre-kat-chip-kapat" id="filtre-kat-chip-kapat" title="Filtreyi kaldir" aria-label="Filtreyi kaldir">&#10005;</button>';
     var btn=$("filtre-kat-chip-kapat");
     if(btn)btn.onclick=function(){listeKatFiltreTemizle(true);};
+    var git=$("filtre-kat-chip-git");
+    if(git)git.onclick=function(){BirikimModule.ac(bk);};
+  }
+
+  /** Birikim'den: o kategorinin butun aylardaki islemlerini gosterir. */
+  function katGoster(kat){
+    aramaKapat();
+    $("filter-type").value=$("filter-ay").value=$("filter-grup").value="hepsi";
+    listeKatFiltreTemizle(false);
+    _listeKatFiltre={tip:null,kat:gorunumKategori(kat)};
+    guncelleKatFiltreChip();
+    renderKategoriOzeti();
+    renderList();
+    if(mobilPanelAktifMi())mobilPanelSec("liste");
+    window.hkSekmeAc("islemler");
+    var l=$("islem-list");if(l)l.scrollTop=l.scrollHeight;
   }
 
   function iozAyKatIslemSec(tip, kat){
@@ -967,6 +991,14 @@ const IslemlerModule = (() => {
     $("total-gider").textContent=para(gider);
     const el=$("total-net");el.textContent=para(net);
     el.style.color=net>=0?"var(--green)":"var(--red)";
+    /* Giderin birikime giden, gelirin birikimden gelen kismi */
+    const bk={gelir:0,gider:0};
+    gorunen.forEach(i=>{if(birikimAdi(gorunumKategori(i.kategori)))bk[i.tip]+=tutarSayi(i.tutar);});
+    const parca=[];
+    if(bk.gider>0)parca.push("giderin "+para(bk.gider)+" TL’si birikime");
+    if(bk.gelir>0)parca.push("gelirin "+para(bk.gelir)+" TL’si birikimden");
+    $("ozet-bk").textContent="🏦 "+parca.join(" · ")+" ›";
+    $("ozet-bk").classList.toggle("hidden",!parca.length);
   }
 
   function islemGrupAdi(islem){
@@ -1052,7 +1084,7 @@ const IslemlerModule = (() => {
         if(g!==grup)return false;
       }
       if(_listeKatFiltre){
-        if(i.tip!==_listeKatFiltre.tip)return false;
+        if(_listeKatFiltre.tip&&i.tip!==_listeKatFiltre.tip)return false;
         if(gorunumKategori(i.kategori)!==_listeKatFiltre.kat)return false;
       }
       return aramaUyar(i,_arama);
@@ -1061,8 +1093,9 @@ const IslemlerModule = (() => {
 
   function rowHtml(islem,bakiye){
     var katTam=gorunumKategori(islem.kategori);
-    var katAdi=esc(katTam)+(islem.aciklama?" <span class='islem-aciklama-inline'>* "+esc(islem.aciklama)+"</span>":"");
-    return "<div class=\"islem-row "+islem.tip+"\" data-id=\""+islem.id+"\">"+
+    var bk=birikimAdi(katTam);
+    var katAdi=(bk?"<span class='islem-bk-ikon' title='Birikim'>&#127974;</span>":"")+esc(katTam)+(islem.aciklama?" <span class='islem-aciklama-inline'>* "+esc(islem.aciklama)+"</span>":"");
+    return "<div class=\"islem-row "+islem.tip+(bk?" birikim":"")+"\" data-id=\""+islem.id+"\">"+
       "<div class=\"sol-bar\"></div><div class=\"islem-row-left\"><div class=\"islem-kat-adi\">"+katAdi+"</div></div>"+
       "<div class=\"islem-row-right\"><span class=\"islem-tarih-col\">"+tarihSaat(islem.tarih)+"</span>"+
       "<span class=\"islem-tutar-col\">"+(islem.tip==="gider"?"-":"+")+para(islem.tutar)+"</span>"+
@@ -1153,10 +1186,20 @@ const IslemlerModule = (() => {
     if(ae&&typeof ae.blur==="function")ae.blur();
   }
 
+  /** Birikim kategorisi seciliyken dugmeler ne yapacagini soyler. */
+  function hgDugmeYaz(){
+    var bk=!!birikimAdi(_seciliKat.value);
+    $("hg-btn-gelir").textContent=bk?"− Çek":"+ Gelir";
+    $("hg-btn-gider").textContent=bk?"+ Koy":"− Gider";
+    $("hg-btn-gelir").title=bk?"Birikimden para çek":"";
+    $("hg-btn-gider").title=bk?"Birikime para koy":"";
+  }
+
   function hgKatUygula(grup,kat){
     _seciliKat={value:grup+" - "+kat.ad,label:kat.ad,tip:kat.tip};
     const tr=$("hg-kat-trigger");
     if(tr){tr.textContent=kat.ad;tr.classList.add("selected");}
+    hgDugmeYaz();
     closeHgDropdown();
     closeHgKatSecModal();
   }
@@ -1338,6 +1381,7 @@ const IslemlerModule = (() => {
       const eskiGrup=k.grup, eskiAd=k.ad;
       await KategorilerDB.update(Object.assign({},k,{grup:yg,ad:ya}));
       await islemleriKategoriYenidenEtiketle(eskiGrup, eskiAd, yg, ya);
+      if(eskiAd!==ya&&HKKategori.isBirikimGrup(eskiGrup)&&HKKategori.isBirikimGrup(yg))await BirikimModule.kalemAdDegisti(eskiAd, ya);
       const ed=katTamEtiket(eskiGrup, eskiAd), yd=katTamEtiket(yg, ya);
       if(normKatStr(_seciliKat.value)===normKatStr(ed)||normKatStr(_seciliKat.value)===normKatStr(gorunumKategori(ed))){
         _seciliKat={value:yd,label:ya,tip:k.tip};
@@ -1347,6 +1391,7 @@ const IslemlerModule = (() => {
     _kategoriler=await KategorilerDB.getAll();
     _islemler=await IslemlerDB.getAll();
     veriHazirla();
+    hgDugmeYaz();
     katDuzenleKapatGenel();
     renderKatListe();
     doldurGrupSelect(_katTip);
@@ -1390,8 +1435,9 @@ const IslemlerModule = (() => {
   }
 
   function doldurKategoriSelect(tip){
-    const sel=$("sel-kategori");sel.innerHTML="";
-    const kats=_kategoriler.filter(k=>k.tip===tip).sort((a,b)=>a.grup.localeCompare(b.grup,"tr")||a.ad.localeCompare(b.ad,"tr"));
+    /* Birikim iki yonlu: gider koyar, gelir ceker */
+    const sel=$("sel-kategori"),onceki=sel.value;sel.innerHTML="";
+    const kats=_kategoriler.filter(k=>k.tip===tip||HKKategori.isBirikimGrup(k.grup)).sort((a,b)=>a.grup.localeCompare(b.grup,"tr")||a.ad.localeCompare(b.ad,"tr"));
     const gruplar={};
     for(const k of kats){if(!gruplar[k.grup])gruplar[k.grup]=[];gruplar[k.grup].push(k);}
     for(const[g,ks]of Object.entries(gruplar)){
@@ -1399,6 +1445,14 @@ const IslemlerModule = (() => {
       for(const k of ks){const o=document.createElement("option");o.value=g+" - "+k.ad;o.textContent=k.ad;og.appendChild(o);}
       sel.appendChild(og);
     }
+    if([...sel.options].some(o=>o.value===onceki))sel.value=onceki;
+    birikimLinkYaz();
+  }
+
+  function birikimLinkYaz(){
+    const ad=birikimAdi($("sel-kategori").value),b=$("islem-birikim-ac");
+    b.classList.toggle("hidden",!ad);
+    b.textContent=(_aktifTip==="gelir"?"Birikimden çekilen para":"Birikime konan para")+" · "+ad+" birikimini aç ›";
   }
 
   function hgOdakTutar(){
@@ -1424,10 +1478,14 @@ const IslemlerModule = (() => {
   }
 
   async function modalAc(id){
-    _duzenleId=id;
     const islem=_islemler.find(x=>x.id===id);if(!islem)return;
-    tipSec(islem.tip);doldurKategoriSelect(islem.tip);
-    $("sel-kategori").value=gorunumKategori(islem.kategori);
+    _duzenleId=id;
+    tipSec(islem.tip);
+    const sel=$("sel-kategori"),kat=gorunumKategori(islem.kategori);
+    sel.value=kat;
+    /* Silinmis veya turu degismis kategori kaydederken kaybolmasin */
+    if(sel.value!==kat){sel.add(new Option(kat,kat));sel.value=kat;}
+    birikimLinkYaz();
     $("inp-tutar").value=islem.tutar;$("inp-aciklama").value=islem.aciklama||"";$("inp-tarih").value=islem.tarih;
     $("modal-islem").classList.remove("hidden");
   }
@@ -1587,15 +1645,13 @@ const IslemlerModule = (() => {
     if(islemListe&&!islemListe._hkDelegasyon){
       islemListe._hkDelegasyon=true;
       islemListe.addEventListener("click",function(e){
-        var btn=e.target.closest(".row-action-btn");
-        if(!btn||!islemListe.contains(btn))return;
-        e.stopPropagation();
-        var row=btn.closest(".islem-row");
+        /* Satirin kendisi de duzenlemeyi acar: telefonda satir dugmeleri yok */
+        var btn=e.target.closest(".row-action-btn"),row=e.target.closest(".islem-row");
         if(!row)return;
         var id=parseInt(row.getAttribute("data-id"),10);
         if(isNaN(id))return;
-        if(btn.classList.contains("duzenle"))modalAc(id);
-        else if(btn.classList.contains("sil"))silModalAc(id);
+        if(btn&&btn.classList.contains("sil"))silModalAc(id);
+        else modalAc(id);
       });
     }
     aramaBagla();
@@ -1639,6 +1695,10 @@ const IslemlerModule = (() => {
     $("modal-close").addEventListener("click",modalKapat);
     $("btn-iptal").addEventListener("click",modalKapat);
     $("btn-kaydet").addEventListener("click",kaydet);
+    $("btn-islem-sil").addEventListener("click",()=>{const id=_duzenleId;modalKapat();silModalAc(id);});
+    $("sel-kategori").addEventListener("change",birikimLinkYaz);
+    $("islem-birikim-ac").addEventListener("click",()=>{const ad=birikimAdi($("sel-kategori").value);modalKapat();BirikimModule.ac(ad);});
+    $("ozet-bk").addEventListener("click",()=>window.hkSekmeAc("birikim"));
     $("btn-gider").addEventListener("click",()=>tipSec("gider"));
     $("btn-gelir").addEventListener("click",()=>tipSec("gelir"));
     $("modal-islem").addEventListener("click",e=>{if(e.target===$("modal-islem"))modalKapat();});
@@ -1687,5 +1747,5 @@ const IslemlerModule = (() => {
     });
     return _initPromise;
   }
-  return{init,yukle};
+  return{init,yukle,duzenle:modalAc,katGoster};
 })();

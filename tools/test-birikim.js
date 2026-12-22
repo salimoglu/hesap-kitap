@@ -1,0 +1,61 @@
+/* Birikim ekrani: islemler, elle kayit ve donusum ayni bakiyede toplanir. */
+var fs = require("fs");
+var path = require("path");
+var vm = require("vm");
+function fail(ad, d) { console.error("FAIL", ad, d === undefined ? "" : JSON.stringify(d)); process.exitCode = 1; }
+
+function oge() {
+  return { innerHTML: "", value: "", style: {}, dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return true; } },
+    addEventListener: function () {}, querySelector: function () { return oge(); }, querySelectorAll: function () { return []; } };
+}
+var kutu = oge(), bulut = {
+  birikim_manuel: { "Fon": [{ id: "m1", tarih: "2025-03-01", tutar: 500 }, { id: "m2", tarih: "2025-04-01", tutar: -100 }] },
+  birikim_donusum: { d: { id: "d", tarih: "2026-02-01", hedef: "Ev", bozulan: [{ kalem: "FON", tutar: 300, kayitli: 200 }], eklenen: [{ aciklama: "Kredi", tutar: 700 }] } }
+};
+var ls = {};
+var p = {
+  console: console, setTimeout: setTimeout,
+  localStorage: { getItem: function (k) { return ls[k] || null; }, setItem: function (k, v) { ls[k] = v; } },
+  addEventListener: function () {},
+  document: { getElementById: function (id) { return id === "birikim-container" ? kutu : oge(); }, querySelectorAll: function () { return []; } },
+  _fbDb: {},
+  fbRtdbOku: async function (y) { return JSON.parse(JSON.stringify(bulut[y] || null)); },
+  fbRtdbRef: function (y) { return { set: async function (v) { bulut[y] = JSON.parse(JSON.stringify(v)); } }; }
+};
+p.window = p;
+vm.createContext(p);
+["js/db.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
+p.KategorilerDB.getAll = async function () { return [{ id: 1, tip: "gider", grup: "BIRIKIM", ad: "Altın" }, { id: 2, tip: "gider", grup: "BIRIKIM", ad: "Fon" }]; };
+p.IslemlerDB.getAll = async function () {
+  return [
+    { id: 1, tip: "gider", kategori: "BİRİKİM - altın", tutar: 1000, tarih: "2026-01-05" },
+    { id: 2, tip: "gelir", kategori: "BIRIKIM - Altın", tutar: 250, tarih: "2026-01-20" },
+    { id: 3, tip: "gelir", kategori: "GELIRLER - Maaş", tutar: 5000, tarih: "2026-01-01" },
+    { id: 4, tip: "gider", kategori: "EV - Kira", tutar: 900, tarih: "2026-01-02" }
+  ];
+};
+function bakiyeler() {
+  var o = {};
+  kutu.innerHTML.replace(/data-kalem="([^"]*)"[^>]*><summary>[\s\S]*?bk-kalem-tl[^>]*>([^<]*) TL/g, function (_, ad, tl) { o[ad] = tl; });
+  return o;
+}
+function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, a); }
+
+(async function () {
+  await p.BirikimModule.init();
+  ayni("bakiyeler", bakiyeler(), { "ev": "1.000,00", "altın": "750,00", "fon": "200,00" });
+  if (kutu.innerHTML.indexOf(">1.950,00 TL<") < 0) fail("toplam");
+  var ocak = kutu.innerHTML.split('data-donem="2026-01"')[1].split("</details>")[0];
+  if (ocak.indexOf(">%15<") < 0) fail("cekilen para gelir sayilmaz: 750 / 5000", ocak);
+
+  await p.BirikimModule.kalemAdDegisti("Fon", "Yatırım Fonu");
+  ayni("elle kayit yeni ada gecer", Object.keys(bulut.birikim_manuel), ["Yatırım Fonu"]);
+  ayni("donusum yeni ada gecer", bulut.birikim_donusum.d.bozulan[0].kalem, "Yatırım Fonu");
+
+  /* Bulut okunamazsa eldeki kayitlar bosaltilmaz */
+  p.fbRtdbOku = async function () { throw new Error("ag"); };
+  p.console = { error: function () {} };
+  await p.BirikimModule.init();
+  ayni("ag hatasinda kayit kalir", bakiyeler()["yatırım fonu"], "200,00");
+  if (!process.exitCode) console.log("birikim tamam");
+})().catch(function (e) { fail("hata", e.stack); });
