@@ -6,6 +6,7 @@
    Gonderirken uc yonlu birlestirme yapilir: baska cihazda bu arada eklenen kayitlar korunur. */
 var HK_KUYRUK = (function () {
   var ON_EK = "hk-bekleyen|";
+  var INTERNET_YOK = "\u0130nternet yok";
   var _taban = {};      /* yol -> son bilinen bulut degeri (null = bos) */
   var _bellek = {};     /* localStorage yazilamazsa yedek */
   var _gonderen = {};   /* anahtar -> suren gonderim */
@@ -102,6 +103,10 @@ var HK_KUYRUK = (function () {
       .map(function (k) { return k.slice(on.length); });
   }
 
+  /** Bunlarin cihazda kendi deposu var (db.js). */
+  function kopyasiz(yol) { return yol === "islemler" || yol === "kategoriler"; }
+  function cevrimdisiMi() { return typeof navigator !== "undefined" && navigator.onLine === false; }
+
   /** Ust bardaki bulut isaretinin yaninda bekleyen sayisini gosterir. */
   function goster() {
     var el = document.getElementById("sync-durum");
@@ -111,7 +116,10 @@ var HK_KUYRUK = (function () {
     if (n) {
       el.textContent = "\u2191" + n;
       el.title = n + " de\u011fi\u015fiklik cihazda sakl\u0131, internet gelince g\u00f6nderilecek";
-    } else if (el.textContent.charAt(0) === "\u2191") {
+    } else if (cevrimdisiMi()) {
+      el.textContent = INTERNET_YOK;
+      el.title = "Cihazdaki son veriler g\u00f6steriliyor";
+    } else if (el.textContent.charAt(0) === "\u2191" || el.textContent === INTERNET_YOK) {
       el.textContent = "\u2713";
       el.title = "Bulut senkron";
     }
@@ -137,10 +145,10 @@ var HK_KUYRUK = (function () {
   async function gonderDongu(uid, yol, key) {
     var deneme = 0;
     for (;;) {
-      var k = oku(key);
+      var k = oku(key), cevap;
       if (!k || uidAl() !== uid) return;
       try {
-        await buluta(uid, yol, k);
+        cevap = await buluta(uid, yol, k);
       } catch (e) {
         if (kaliciHata(e)) throw e;
         /* Baglanti koptu: kayit cihazda durur, birlestirme tekrar edilebilir */
@@ -149,6 +157,9 @@ var HK_KUYRUK = (function () {
       }
       deneme = 0;
       var son = oku(key);
+      if (yol.indexOf("/") < 0 && !kopyasiz(yol)) {
+        hkBulutKopyaYaz(uid, yol, cevap && cevap.snapshot ? cevap.snapshot.val() : k.v);
+      }
       if (!son || son.n === k.n) {
         if (yol.indexOf("/") < 0) _taban[yol] = kopya((son || k).v);
         sil(key);
@@ -189,9 +200,8 @@ var HK_KUYRUK = (function () {
     else if (_taban[yol] !== undefined) kayit.b = _taban[yol];
     yaz(key, kayit);
     var is = gonder(uid, yol);
-    var cevrimdisi = typeof navigator !== "undefined" && navigator.onLine === false;
     is.catch(function () {});
-    return Promise.race([is, bekle(cevrimdisi ? 0 : 2500).then(goster)]);
+    return Promise.race([is, bekle(cevrimdisiMi() ? 0 : 2500).then(goster)]);
   }
 
   /** Buluttan okunan degere bekleyenleri ekler. bulut undefined ise okuma basarisizdir. */
@@ -239,6 +249,8 @@ var HK_KUYRUK = (function () {
     altKayitlariUygula: altKayitlariUygula,
     hepsiniGonder: hepsiniGonder,
     goster: goster,
+    kopyasiz: kopyasiz,
+    cevrimdisiMi: cevrimdisiMi,
     birlestir: birlestir
   };
 })();

@@ -251,6 +251,7 @@ var VerilenAltinlarModule = (function () {
   async function tohumYukle() {
     if (_kayitlar.length > 0) return;
     if (tohumBayrakOku()) return;
+    if (!HK_KUYRUK.okunduMu("verilen_altinlar") || HK_KUYRUK.cevrimdisiMi()) return;
     VA_TOHUM.forEach(function (r) {
       _kayitlar.push({
         id: r.id,
