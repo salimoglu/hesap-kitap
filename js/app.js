@@ -207,6 +207,9 @@
 
     _acikOturumUid = u.uid;
     hkOturumKaydet(u.uid);
+    if (typeof initApp !== "undefined" && window._hkYerelHazirUid !== u.uid) {
+      try { await initApp(); } catch (eYd) { console.warn("Yerel depo:", eYd); }
+    }
 
     try { await hkServiceWorkerKaydet(); } catch (eSw) {}
 
@@ -356,6 +359,15 @@
           var u2 = firebase.auth().currentUser;
           if (u2 && !u2.isAnonymous) user = u2;
         } catch (e) {}
+      }
+
+      /* Hesap kapandi veya degisti: modullerin bellegindeki eski hesap verisi yeni hesaba gecmesin */
+      var yeniUid = user && !user.isAnonymous ? user.uid : "";
+      if (_acikOturumUid && _acikOturumUid !== yeniUid) {
+        hkOturumSil();
+        girisEkraniGoster();
+        location.reload();
+        return;
       }
 
       girisFormuSifirla();
