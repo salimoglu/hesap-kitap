@@ -842,7 +842,17 @@ var ArabamModule = (function () {
           var arid = btn.dataset.aid;
           var ar = aracBul(arid);
           if (!ar || !ar.giderler) return;
+          var sira = ar.giderler.findIndex(function (g) { return g.id === gida; });
+          var silinen = ar.giderler[sira];
           ar.giderler = ar.giderler.filter(function (g) { return g.id !== gida; });
+          if (silinen) hkGeriAlGoster("Gider silindi", async function () {
+            var a2 = aracBul(arid);
+            if (!a2) return;
+            if (!a2.giderler) a2.giderler = [];
+            hkGeriKoy(a2.giderler, silinen, sira);
+            await fbKaydet();
+            render();
+          });
           await fbKaydet();
           render();
         });
@@ -961,7 +971,18 @@ var ArabamModule = (function () {
           var gid = btn.dataset.gid;
           var ar = aracBul(aid);
           if (!ar || !ar.belgeGecmisi) return;
+          var sira = ar.belgeGecmisi.findIndex(function (r) { return r.id === gid; });
+          var silinen = ar.belgeGecmisi[sira];
           ar.belgeGecmisi = ar.belgeGecmisi.filter(function (r) { return r.id !== gid; });
+          if (silinen) hkGeriAlGoster("Kayıt silindi", async function () {
+            var a2 = aracBul(aid);
+            if (!a2) return;
+            if (!a2.belgeGecmisi) a2.belgeGecmisi = [];
+            hkGeriKoy(a2.belgeGecmisi, silinen, sira);
+            belgeAnlikYenile(a2);
+            await fbKaydet();
+            render();
+          });
           belgeAnlikYenile(ar);
           await fbKaydet();
           render();
@@ -1138,7 +1159,14 @@ var ArabamModule = (function () {
       btn.addEventListener("click", async function (e) {
         e.stopPropagation();
         if (!confirm("Bu aracı ve tüm gider kayıtlarını silmek istiyor musunuz?")) return;
+        var sira = _araclar.findIndex(function (x) { return x.id === btn.dataset.id; });
+        var silinen = _araclar[sira];
         _araclar = _araclar.filter(function (x) { return x.id !== btn.dataset.id; });
+        if (silinen) hkGeriAlGoster("Araç silindi", async function () {
+          hkGeriKoy(_araclar, silinen, sira);
+          await fbKaydet();
+          render();
+        });
         if (_aktifAracId === btn.dataset.id) detayModalKapat();
         await fbKaydet();
         render();

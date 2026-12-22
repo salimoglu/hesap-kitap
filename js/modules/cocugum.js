@@ -941,6 +941,18 @@ var CocugumModule = (function () {
     render();
   }
 
+  /** Kayit listeden cikarilmadan once cagrilir. */
+  function kayitGeriAl(id) {
+    var silinen = _kayitlar.find(function (x) { return x.id === id; });
+    if (!silinen) return;
+    hkGeriAlGoster("Kayıt silindi", async function () {
+      hkGeriKoy(_kayitlar, silinen, -1);
+      cgSirala();
+      await fbKaydet();
+      render();
+    });
+  }
+
   async function cocukSil() {
     if (!_cocukDuzenle) return;
     var id = _cocukDuzenle.id;
@@ -949,6 +961,17 @@ var CocugumModule = (function () {
       ? "Bu çocuğu silmek, ona ait " + sayi + " hediye kaydını da siler. Devam?"
       : "Bu çocuğu silmek istiyor musunuz?";
     if (!confirm(mesaj)) return;
+    var cocuk = cocukBul(id);
+    var kayitlari = _kayitlar.filter(function (k) { return k.cocukId === id; });
+    if (cocuk) hkGeriAlGoster("Çocuk silindi", async function () {
+      hkGeriKoy(_cocuklar, cocuk, -1);
+      kayitlari.forEach(function (k) { hkGeriKoy(_kayitlar, k, -1); });
+      cocuklariSirala();
+      cgSirala();
+      aktifCocukSec(id);
+      await fbKaydet();
+      render();
+    });
     _cocuklar = _cocuklar.filter(function (c) { return c.id !== id; });
     _kayitlar = _kayitlar.filter(function (k) { return k.cocukId !== id; });
     aktifCocukSec("");
@@ -1144,6 +1167,7 @@ var CocugumModule = (function () {
       btn.addEventListener("click", async function (e) {
         e.stopPropagation();
         if (!confirm("Bu kaydı silmek istiyor musunuz?")) return;
+        kayitGeriAl(btn.dataset.id);
         _kayitlar = _kayitlar.filter(function (x) {
           return x.id !== btn.dataset.id;
         });
@@ -1180,6 +1204,7 @@ var CocugumModule = (function () {
         if (!_aktif) return;
         if (!confirm("Bu kaydı silmek istiyor musunuz?")) return;
         var id = _aktif.id;
+        kayitGeriAl(id);
         _kayitlar = _kayitlar.filter(function (x) {
           return x.id !== id;
         });

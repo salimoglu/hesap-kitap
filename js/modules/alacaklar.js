@@ -544,7 +544,12 @@ function baglaKartAksiyonlari(p,root){
   root.querySelectorAll(".al-sil-btn").forEach(function(btn){
     btn.onclick=async function(e){
       e.stopPropagation();if(!confirm("Silmek istiyor musunuz?"))return;
+      var sira=p.kayitlar.findIndex(function(x){return x.id===btn.dataset.id;}),silinen=p.kayitlar[sira];
       p.kayitlar=p.kayitlar.filter(function(x){return x.id!==btn.dataset.id;});
+      if(silinen)hkGeriAlGoster("Kayıt silindi",async function(){
+        hkGeriKoy(p.kayitlar,silinen,sira);
+        await fbKaydet(p);guvenliRender();
+      });
       await fbKaydet(p);guvenliRender();
     };
   });
