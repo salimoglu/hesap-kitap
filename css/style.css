@@ -10772,25 +10772,3 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   #tab-islemler .filtre-bar #filter-grup { min-width: 0; flex: 1 1 110px; }
   #tab-islemler .filtre-bar .ay-nav { min-width: 0; flex: 1 1 180px; }
 }
-
-/* —— Butcede gerceklesen tutar —— */
-.bt-gk-row { border-bottom: 1px solid var(--border); }
-#tab-islemler .islemler-butce .bt-satir-tas:has(+ .bt-gk-row:not(.hidden)) { border-bottom: none; }
-.bt-gk-row td { padding: 0; }
-.bt-gk-btn { display: block; width: 100%; padding: 2px 12px 8px 28px; border: none; background: none; cursor: pointer; font-family: var(--font-body); text-align: left; color: var(--text-secondary); }
-.bt-gk-btn:hover { background: var(--bg-elevated); }
-.bt-gk-yazi { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11px; font-variant-numeric: tabular-nums; }
-.bt-gk-yazi b { color: var(--text-primary); font-weight: 700; }
-.bt-gk-asim { color: var(--red); font-weight: 700; }
-.bt-gk-cubuk { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
-.bt-gk-dolu, .bt-gk-dolu-asim { display: block; height: 100%; background: var(--green); }
-.bt-gk-dolu-asim { background: var(--red); }
-.bt-esle-kutu { max-width: 480px; display: flex; flex-direction: column; max-height: 88vh; }
-.bt-esle-kutu .modal-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.bt-esle-liste { overflow-y: auto; min-height: 0; }
-.bt-esle-grup { margin-top: 10px; padding-bottom: 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.6px; color: var(--gold); }
-.bt-esle-satir { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); }
-.bt-esle-ad { flex: 1 1 40%; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
-.bt-esle-ad b { display: block; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.bt-esle-satir select { flex: 1 1 60%; min-width: 0; width: auto; min-height: 40px; padding: 6px 8px; font-size: 13px; }
-.bt-esle-sabit { flex: 1 1 60%; font-size: 12px; color: var(--text-muted); }
