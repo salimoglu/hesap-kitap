@@ -576,6 +576,7 @@
       }
     }
     var jobs = [];
+    if (modulIzinli("islemler") && typeof TekrarModule !== "undefined") jobs.push(TekrarModule.init());
     if (modulIzinli("birikim") && typeof BirikimModule !== "undefined") jobs.push(BirikimModule.init());
     if (modulIzinli("kredi") && typeof KrediModule !== "undefined") jobs.push(KrediModule.init());
     if (modulIzinli("alacaklar") && typeof AlacaklarModule !== "undefined") jobs.push(AlacaklarModule.init());
