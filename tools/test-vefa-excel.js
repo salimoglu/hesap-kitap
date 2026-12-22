@@ -283,6 +283,36 @@ function paket(pack) {
   return zipEntries(pack.bytes);
 }
 
+/* Foto: her konu ayrı görüntü, uzun tablo başlığını yineleyerek bölünür, satır kaybolmaz. */
+function fotoTesti() {
+  var olcu = { font: "", measureText: function (s) { return { width: s.length * parseFloat(/([\d.]+)px/.exec(this.font)[1]) * 0.55 }; } };
+  function plan(veri) { return context.HK_FOTO.planla(context.VefaModule.fotoRapor(veri, simdi), olcu); }
+  function adlar(p) { return p.map(function (s) { return s.dosya; }).join(","); }
+  var kisa = adlar(plan(ornek));
+  if (kisa !== "1-Ozet,2-Uyeler,3-Aylar,4-Yatirimlar,5-Altin-Nerede") fail("foto konulari", kisa);
+  var metin = JSON.stringify(context.VefaModule.fotoRapor(ornek, simdi));
+  ["36.000,00 ₺", "22.000,00 ₺ kâr", "%157,1", "Ali Veli", "Ada İLKİN", "Acil", "8,75 gr"].forEach(function (s) {
+    if (metin.indexOf(s) < 0) fail("foto metni yok", s);
+  });
+  if (adlar(plan({ uyeler: [], aylar: [] })) !== "1-Ozet") fail("bos foto");
+  var fiyatsiz = JSON.stringify(context.VefaModule.fotoRapor(Object.assign({}, ornek, { gramFiyat: 0 }), simdi));
+  if (fiyatsiz.indexOf("GÜNCEL DEĞER") >= 0 || fiyatsiz.indexOf(" zarar\"") >= 0) fail("fiyatsiz fotoda deger var");
+  var uzun = { uyeler: ornek.uyeler, altinDurum: {}, gramFiyat: 3000, aylar: [] };
+  for (var i = 0; i < 60; i++) {
+    uzun.aylar.push({ id: "k" + i, key: (2020 + Math.floor(i / 12)) + "-" + String(i % 12 + 1).padStart(2, "0"), toplamOdeme: 1000, odemeler: { u1: true }, yatirimlar: [] });
+  }
+  var aylar = plan(uzun).filter(function (s) { return s.konu.dosya === "Aylar"; });
+  var satir = 0;
+  aylar.forEach(function (s, i) {
+    var n = s.ogeler.filter(function (o) { return o.p.tabloSatiri; }).length;
+    satir += n;
+    if (s.boy > 1800) fail("foto cok uzun", s.boy);
+    if (n < 5) fail("foto dengesiz", n);
+    if (s.ogeler[0].p.tabloSatiri || s.ogeler[0].devam !== i > 0) fail("bolunen tablo basligi", i);
+  });
+  if (aylar.length < 2 || satir !== 61) fail("foto satir sayisi", aylar.length + "/" + satir);
+}
+
 context.VefaModule.excelOlustur(ornek, simdi).then(function (pack) {
   var dosyalar = paket(pack);
   if (!dosyalar) return;
@@ -381,11 +411,7 @@ context.VefaModule.excelOlustur(ornek, simdi).then(function (pack) {
     if (vefaEl.innerHTML.indexOf("vf2-btn-excel") < 0) fail("excel sinifi yok");
     if (vefaEl.innerHTML.indexOf('id="vf2-foto"') < 0) fail("foto butonu yok");
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/hk-foto.js"), "utf8"), context);
-    var fmt = [{ id: 164, code: '#,##0.00" ₺"' }, { id: 165, code: "0.0%" }];
-    [[1234567.891, 164, "1.234.567,89 ₺"], [-9000, 164, "-9.000,00 ₺"], [-0.001, 164, "0,00 ₺"], [0.2571, 165, "25,7%"], [1200, 3, "1.200"]].forEach(function (t) {
-      var g = context.HK_FOTO.bicimle(t[0], t[1], fmt);
-      if (g !== t[2]) fail("foto sayi bicimi", g);
-    });
+    fotoTesti();
     if (!process.exitCode) console.log("vefa excel raporu tamam");
   });
 }).catch(function (e) {
