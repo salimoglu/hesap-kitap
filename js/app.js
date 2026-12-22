@@ -679,210 +679,26 @@
     }, { passive: true });
   })();
 
-  /* Mobil: asagi cekince guncelleme + yeni ozellikler + veri senkronu */
-  (function hkPullRefreshBagla() {
-    if (!hkMobilMi()) return;
-
-    var ESik = 62;
-    var MAX_CEK = 120;
-    var MIN_ARALIK = 5000;
-    var ptr = document.getElementById("hk-ptr");
-    var ptrMetin = document.getElementById("hk-ptr-metin");
-    var sx, sy, cekiyor = false, cekMesafe = 0, yenileniyor = false, sonYenile = 0;
-    /* Islemler listesi alta yasli: en alttan asagi-cek ile yenile */
-    var ptrAltKenar = false;
-    var ptrSerit = false;
-
-    function engelliMi() {
-      if (yenileniyor) return true;
-      var ls = document.getElementById("lock-screen");
-      if (ls && !ls.classList.contains("hidden")) return true;
-      var app = document.getElementById("app");
-      if (!app || app.classList.contains("hidden")) return true;
-      if (document.querySelector(".modal-overlay:not(.hidden), .bk-modal-overlay:not(.hidden), .hk-tanitim-overlay:not(.hidden)")) return true;
-      var ayarMenu = document.getElementById("hk-ayar-menu");
-      if (ayarMenu && !ayarMenu.classList.contains("hidden")) return true;
-      return false;
-    }
-
-    /** display:none panellerde clientHeight=0 ama scrollHeight/scrollTop kalabilir — sadece gorunen kaydiricilar */
-    function gorunurKaydiriciMi(el) {
-      if (!el || !el.getClientRects || !el.getClientRects().length) return false;
-      var st = window.getComputedStyle(el);
-      var oy = st.overflowY;
-      if (oy !== "auto" && oy !== "scroll" && oy !== "overlay") return false;
-      return el.scrollHeight > el.clientHeight + 1;
-    }
-
-    function kaydirmaKutusu(el) {
-      while (el && el !== document.body) {
-        if (gorunurKaydiriciMi(el)) return el;
-        el = el.parentElement;
-      }
-      return null;
-    }
-
-    function islemListesiMi(el) {
-      return !!(el && (el.id === "islem-list" || (el.classList && el.classList.contains("islem-scroll"))));
-    }
-
-    function enAlttaMi(kutu) {
-      if (!kutu) return false;
-      var max = kutu.scrollHeight - kutu.clientHeight;
-      return max > 2 && kutu.scrollTop >= max - 4;
-    }
-
-    /** Ust sabit serit (filtre/ozet/nav): liste kaydirilmis olsa da PTR */
-    function ptrSeritMi(el) {
-      return !!(el && el.closest && el.closest(
-        "#tab-islemler .islemler-mobil-nav, #tab-islemler .islemler-sol-head, #tab-islemler .islemler-sol > .filtre-bar"
-      ));
-    }
-
-    /** true = asagi-cek yenilemeye izin ver */
-    function kaydirmaUstteMi(el) {
-      if (ptrSeritMi(el)) return true;
-      var kutu = kaydirmaKutusu(el);
-      if (!kutu) return true;
-      if (kutu.scrollTop <= 1) return true;
-      /* Islemler: yeni kayitlar altta — en alttan da yenilemeye izin */
-      if (islemListesiMi(kutu) && enAlttaMi(kutu)) return true;
-      return false;
-    }
-
-    function ptrGuncelle(mesafe, durum) {
-      if (!ptr) return;
-      ptr.classList.remove("hidden", "hk-ptr-loading", "hk-ptr-ready");
-      ptr.setAttribute("aria-hidden", "false");
-      ptr.style.opacity = String(Math.min(1, Math.max(0.35, mesafe / ESik)));
-      ptr.style.setProperty("--hk-ptr-offset", Math.min(mesafe, MAX_CEK) + "px");
-      if (durum === "loading") {
-        ptr.classList.add("hk-ptr-loading");
-        if (ptrMetin) ptrMetin.textContent = "Guncelleme cekiliyor\u2026";
-      } else if (durum === "ready") {
-        ptr.classList.add("hk-ptr-ready");
-        if (ptrMetin) ptrMetin.textContent = "Birak, guncellensin";
-      } else if (ptrMetin) {
-        ptrMetin.textContent = "Asagi cek, guncelle";
-      }
-    }
-
-    function ptrSifirla() {
-      if (!ptr) return;
-      ptr.classList.add("hidden");
-      ptr.classList.remove("hk-ptr-loading", "hk-ptr-ready");
-      ptr.setAttribute("aria-hidden", "true");
-      ptr.style.opacity = "";
-      ptr.style.removeProperty("--hk-ptr-offset");
-    }
-
-    function dokunusBitir() {
-      sx = sy = undefined;
-      cekiyor = false;
-      cekMesafe = 0;
-      ptrAltKenar = false;
-      ptrSerit = false;
-    }
-
-    document.addEventListener("touchstart", function (e) {
-      if (engelliMi() || e.touches.length !== 1) return;
-      var hedef = e.target;
-      if (hedef && hedef.closest && hedef.closest("input, textarea, select, button, a, label, .bt-drag-handle, .hk-ayar-wrap")) return;
-      ptrAltKenar = false;
-      ptrSerit = ptrSeritMi(hedef);
-      if (!ptrSerit) {
-        var kutu = kaydirmaKutusu(hedef);
-        if (islemListesiMi(kutu) && enAlttaMi(kutu)) ptrAltKenar = true;
-        else if (!kaydirmaUstteMi(hedef)) return;
-      }
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
-      cekiyor = false;
-      cekMesafe = 0;
-    }, { passive: true });
-
-    document.addEventListener("touchmove", function (e) {
-      if (sy === undefined || engelliMi()) return;
-      var dx = e.touches[0].clientX - sx;
-      var dy = e.touches[0].clientY - sy;
-
-      /* En alttan yukari kaydirma = eski kayitlara bak; PTR iptal */
-      if (ptrAltKenar && dy <= 0) {
-        dokunusBitir();
-        ptrSifirla();
-        return;
-      }
-
-      /* Serit disinda, ortada kaydirirken PTR kapansin */
-      if (!ptrSerit && !ptrAltKenar && !kaydirmaUstteMi(e.target)) {
-        dokunusBitir();
-        ptrSifirla();
-        return;
-      }
-
-      /* Parmak yukari / ters hareket = native scroll; PTR iptal */
-      if (dy <= 0) {
-        if (cekiyor) {
-          dokunusBitir();
-          ptrSifirla();
-        }
-        return;
-      }
-      if (!cekiyor && Math.abs(dx) > Math.abs(dy) * 0.85) return;
-
-      /*
-       * Alt kenarda: erken preventDefault — yoksa scrollTop dusup PTR iptal olur.
-       * Seritte / listenin en ustunde: onceki esiklerle ayni.
-       */
-      var esik = (ptrAltKenar || ptrSerit) ? 12 : 22;
-      if (dy < esik) {
-        if (ptrAltKenar && dy > 6 && e.cancelable) e.preventDefault();
-        return;
-      }
-      cekiyor = true;
-      cekMesafe = Math.min((dy - (esik - 8)) * 0.42, MAX_CEK);
-      ptrGuncelle(cekMesafe, cekMesafe >= ESik ? "ready" : "idle");
-      if ((cekMesafe > 12 || ptrAltKenar || ptrSerit) && e.cancelable) e.preventDefault();
-    }, { passive: false });
-
-    async function cekBitir() {
-      if (!cekiyor) {
-        dokunusBitir();
-        ptrSifirla();
-        return;
-      }
-      var tetik = cekMesafe >= ESik;
-      dokunusBitir();
-      if (!tetik) {
-        ptrSifirla();
-        return;
-      }
-      var now = Date.now();
-      if (now - sonYenile < MIN_ARALIK) {
-        ptrSifirla();
-        return;
-      }
-      sonYenile = now;
-      yenileniyor = true;
-      ptrGuncelle(ESik, "loading");
+  /* Yenileme yalnizca sol ustteki logodan: asagi cekme hareketi liste kaydirmayla karisiyordu */
+  (function hkLogoYenileBagla() {
+    var logo = document.getElementById("hk-logo-yenile");
+    var bilgi = document.getElementById("hk-ptr");
+    var metin = document.getElementById("hk-ptr-metin");
+    if (!logo) return;
+    var suruyor = false;
+    logo.addEventListener("click", async function () {
+      if (suruyor) return;
+      suruyor = true;
+      if (metin) metin.textContent = HK_KUYRUK.cevrimdisiMi() ? "\u0130nternet yok" : "Yenileniyor\u2026";
+      if (bilgi) bilgi.classList.remove("hidden");
       try {
-        if (typeof window.hkGuncelleVeYenidenYukle === "function") {
-          await window.hkGuncelleVeYenidenYukle();
-        } else if (typeof window.sayfaYenile === "function") {
-          await window.sayfaYenile();
-          location.reload();
-        } else {
-          location.reload();
-        }
-      } catch (ePtr) {
-        try { location.reload(); } catch (eRl) {}
+        await Promise.all([window.hkGuncelleVeYenidenYukle(), hkBekle(800)]);
+      } catch (e) {
+        console.warn("Yenileme:", e);
       }
-      yenileniyor = false;
-      ptrSifirla();
-    }
-
-    document.addEventListener("touchend", function () { cekBitir(); }, { passive: true });
-    document.addEventListener("touchcancel", function () { cekBitir(); }, { passive: true });
+      if (bilgi) bilgi.classList.add("hidden");
+      suruyor = false;
+    });
   })();
 
   // Animasyonlar
