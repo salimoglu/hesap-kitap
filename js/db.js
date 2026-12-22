@@ -229,6 +229,24 @@ window.HKKategori = {
   isBirikimGrup: hkIsBirikimGrup
 };
 
+/**
+ * Modul verilerinin buluttan son okunan hali. Internet yokken moduller bunu gosterir.
+ * Islemler ve kategorilerin kendi depolari oldugu icin buraya yazilmaz.
+ */
+function hkBulutKopyaYaz(uid, yol, deger) {
+  if (hkYerelUid() !== uid) return Promise.resolve();
+  return openDB().then(function() {
+    return promisify(tx(STORES.AYARLAR, "readwrite").put({ key: "bulut|" + yol, v: deger === undefined ? null : deger }));
+  }).catch(function(e) { console.warn("[HK] Cihaz kopyasi yazilamadi:", yol, e); });
+}
+/** Kopya yoksa null, varsa { v: deger } */
+function hkBulutKopyaOku(uid, yol) {
+  if (hkYerelUid() !== uid) return Promise.resolve(null);
+  return openDB().then(function() {
+    return promisify(tx(STORES.AYARLAR, "readonly").get("bulut|" + yol));
+  }).then(function(k) { return k || null; }).catch(function() { return null; });
+}
+
 /** Islemler listesi degisti — birikim modulu dinleyebilir. */
 function hkIslemlerBildir() {
   try { window.dispatchEvent(new CustomEvent("hk-islemler-degisti")); } catch (e) {}

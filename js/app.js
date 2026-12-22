@@ -58,13 +58,9 @@
   let _hkSwRegisterDenendi = false;
   async function hkServiceWorkerKaydet() {
     if (_hkSwRegisterDenendi || !("serviceWorker" in navigator)) return;
-    try {
-      if (hkMobilMi()) {
-        _hkSwRegisterDenendi = true;
-        return;
-      }
-    } catch (e) {}
     _hkSwRegisterDenendi = true;
+    /* Tarayici yer acmak icin cihazdaki verileri silmesin */
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function() {}); } catch (e) {}
     try {
       const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
       reg.addEventListener("updatefound", () => {
@@ -166,8 +162,14 @@
     try { return !!localStorage.getItem("hk-oturum-uid"); } catch (e) { return false; }
   }
 
+  function hkBekle(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
   async function hkBulutSenkron(u) {
     const syncEl = document.getElementById("sync-durum");
+    if (HK_KUYRUK.cevrimdisiMi()) {
+      HK_KUYRUK.goster();
+      return false;
+    }
     if (syncEl) syncEl.textContent = "\u2601";
     try {
       if (typeof fbRtdbOturumHazir === "function") await fbRtdbOturumHazir();
@@ -213,7 +215,8 @@
       try { await initApp(); } catch (eYd) { console.warn("Yerel depo:", eYd); }
     }
 
-    try { await hkServiceWorkerKaydet(); } catch (eSw) {}
+    /* Yalnizca giristen sonra: Google yonlendirmeli giris telefonda service worker ile bozuluyordu */
+    hkServiceWorkerKaydet().catch(function() {});
 
     const fbErrOk = document.getElementById("fb-auth-error");
     if (fbErrOk) fbErrOk.textContent = "";
@@ -231,7 +234,7 @@
       try { await fbRtdbOturumHazir(); } catch (eOt) {}
     }
     if (typeof fbVefaPaylasimYukle === "function") {
-      try { await fbVefaPaylasimYukle(); } catch (eVf) {}
+      try { await Promise.race([fbVefaPaylasimYukle(), hkBekle(4000)]); } catch (eVf) {}
     }
     u = typeof fbMevcutKullanici === "function" ? fbMevcutKullanici() : u;
     if (typeof HK_ERISIM !== "undefined") HK_ERISIM.sekmeleriUygula(u);
@@ -260,10 +263,15 @@
     if (typeof HK_ERISIM !== "undefined") HK_ERISIM.misafirBilgiGoster(u);
 
     /* Bulut senkronu arka planda; bitince islemler + diger moduller guncellenir */
-    hkBulutSenkron(u).then(async function () {
+    var senkron = hkBulutSenkron(u);
+    var senkronBitti = false;
+    senkron.then(function () { senkronBitti = true; });
+    /* Yavas baglantida moduller cihazdaki kopyayla acilsin; senkron bitince tazelenir */
+    Promise.race([senkron, hkBekle(5000)]).then(async function () {
+      if (!senkronBitti) senkron.then(function () { window.hkVeriTazele(); });
       u = typeof fbMevcutKullanici === "function" ? fbMevcutKullanici() : u;
       if (typeof fbVefaPaylasimYukle === "function") {
-        try { await fbVefaPaylasimYukle(); } catch (eVf) {}
+        try { await Promise.race([fbVefaPaylasimYukle(), hkBekle(senkronBitti ? 4000 : 1000)]); } catch (eVf) {}
       }
       if (typeof HK_ERISIM !== "undefined") {
         HK_ERISIM.sekmeleriUygula(u);
@@ -300,16 +308,45 @@
       HK_ERISIM.sekmeleriUygula(u);
       HK_ERISIM.misafirBilgiGoster(u);
     }
+    if (window._hkIslemlerBulutDegisti && modulIzinli("islemler") && typeof IslemlerModule !== "undefined") {
+      await IslemlerModule.yukle({ zorla: true });
+      window._hkIslemlerBulutDegisti = false;
+    }
     await modulleriBaslat(u);
   };
 
-  /** SW/cache temizle + bulut senkron + hard reload (yeni ozellikler icin). */
+  /** Internet gelince veya gecikmis bulut cevabi ulasinca ekrani tazeler; yazi yazilirken bekler. */
+  var _tazeleBek = null;
+  var _sonTazele = 0;
+  window.hkVeriTazele = function(hemen) {
+    clearTimeout(_tazeleBek);
+    var kalan = hemen ? 1000 : Math.max(1000, 60000 - (Date.now() - _sonTazele));
+    _tazeleBek = setTimeout(function() {
+      if (HK_KUYRUK.cevrimdisiMi() || !_acikOturumUid) return;
+      var a = document.activeElement;
+      var yaziyor = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+      if (yaziyor || document.querySelector(".modal-overlay:not(.hidden), .bk-modal-overlay:not(.hidden), .hk-tanitim-overlay:not(.hidden)")) {
+        _tazeleBek = setTimeout(function() { window.hkVeriTazele(true); }, 5000);
+        return;
+      }
+      _sonTazele = Date.now();
+      window.sayfaYenile();
+    }, kalan);
+  };
+  window.addEventListener("online", function() { HK_KUYRUK.goster(); window.hkVeriTazele(true); });
+  window.addEventListener("offline", function() { HK_KUYRUK.goster(); });
+
+  /** Yeni surumu denetle + bulut senkron + yeniden yukle. Onbellek silinmez: internetsiz acilis ona bagli. */
   window.hkGuncelleVeYenidenYukle = async function() {
+    if (HK_KUYRUK.cevrimdisiMi()) {
+      await window.sayfaYenile();
+      return;
+    }
     try {
       if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
         var regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map(async function(reg) {
-          try { await reg.update(); } catch (eUp) {}
+          try { await Promise.race([reg.update(), hkBekle(5000)]); } catch (eUp) {}
           if (reg.waiting) {
             try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (eSk) {}
           }
@@ -317,13 +354,7 @@
       }
     } catch (eSw) {}
     try {
-      if (typeof caches !== "undefined" && caches.keys) {
-        var keys = await caches.keys();
-        await Promise.all(keys.map(function(k) { return caches.delete(k); }));
-      }
-    } catch (eCa) {}
-    try {
-      if (typeof window.sayfaYenile === "function") await window.sayfaYenile();
+      if (typeof window.sayfaYenile === "function") await Promise.race([window.sayfaYenile(), hkBekle(8000)]);
     } catch (eSy) {}
     try {
       var url = new URL(location.href);
@@ -380,6 +411,8 @@
         _acikOturumUid = null;
         hkOturumSil();
         girisEkraniGoster();
+        /* Telefonda giris service worker olmadan yapilir (bkz. hkServiceWorkerKaydet) */
+        if (hkMobilMi() && !HK_KUYRUK.cevrimdisiMi()) fbTumSwKaldir();
       }
     });
 
@@ -863,7 +896,7 @@
       80%{ transform: translateX(6px); }
     }
     @keyframes fade-out { to { opacity: 0; transform: scale(0.97); } }
-    .sync-durum { font-size: 13px; color: var(--text-muted); padding: 0 6px; }
+    .sync-durum { font-size: 13px; white-space: nowrap; color: var(--text-muted); padding: 0 6px; }
   `;
   document.head.appendChild(style);
 

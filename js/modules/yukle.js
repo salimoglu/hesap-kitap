@@ -2671,7 +2671,8 @@ async function fbYukle(){
       }catch(e2){}
     }
     var varsayilan=[{id:"u1",ad:"Üye 1",rol:"Başkan"},{id:"u2",ad:"Üye 2",rol:"Üye"},{id:"u3",ad:"Üye 3",rol:"Üye"},{id:"u4",ad:"Üye 4",rol:"Üye"}];
-    _uyeler=d.uyeler||(salt?[]:varsayilan);
+    /* Internetsiz ve kopya yoksa varsayilan uyeler gercek uyelerin yerine gecmesin */
+    _uyeler=d.uyeler||(salt||!HK_KUYRUK.okunduMu("vefa2")?[]:varsayilan);
     _aylar=ayListe(d.aylar);
     _borclar=borcDizi(d.borclar).map(borcNorm).filter(Boolean);
     _altinDurum={};

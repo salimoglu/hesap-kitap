@@ -230,6 +230,10 @@ var HK_KOK_MODUL_KEYS = [
   "vefa2", "vefa", "muhtac", "verilen_altinlar", "birikim_manuel", "birikim_bes", "birikim_donusum", "butce_sablon"
 ];
 
+/** Yavas baglantida bu sureden sonra cihazdaki kopya gosterilir; bulut cevabi gelince ekran tazelenir. */
+var FB_OKUMA_BEKLE_MS = 4000;
+var _fbYavas = false; /* son okuma gecikti: siradakiler uzun beklemesin */
+
 /**
  * users/{uid}/ oku; bos ise yonetici icin kokten kopyala (lazy migrate).
  * Modul yuklemelerinde fbRtdbRef().once yerine bunu kullanin.
@@ -247,8 +251,35 @@ async function fbRtdbOku(path) {
     }
   }
   var durum = {};
-  var val = await fbRtdbOkuIc(u, p, durum);
+  var kopyali = !HK_KUYRUK.kopyasiz(p);
+  var kopya = null;
+  if (HK_KUYRUK.cevrimdisiMi()) {
+    /* Internet yok: bulutu beklemek yerine cihazdaki son hali goster */
+    if (kopyali) kopya = await hkBulutKopyaOku(u.uid, p);
+    if (!fbHalaAyniKullanici(u.uid)) return null;
+    return HK_KUYRUK.okunan(p, kopya ? kopya.v : undefined);
+  }
+  var okuma = fbRtdbOkuIc(u, p, durum);
+  if (kopyali) {
+    var gecikti = await Promise.race([
+      okuma.then(function () { return false; }),
+      new Promise(function (r) { setTimeout(function () { r(true); }, _fbYavas ? 500 : FB_OKUMA_BEKLE_MS); })
+    ]);
+    _fbYavas = gecikti;
+    if (gecikti) {
+      kopya = await hkBulutKopyaOku(u.uid, p);
+      if (!fbHalaAyniKullanici(u.uid)) return null;
+      if (kopya && durum.bulut === undefined) {
+        okuma.then(function () {
+          if (durum.bulut !== undefined && typeof window.hkVeriTazele === "function") window.hkVeriTazele();
+        });
+        return HK_KUYRUK.okunan(p, kopya.v);
+      }
+    }
+  }
+  var val = await okuma;
   if (!fbHalaAyniKullanici(u.uid)) return null;
+  if (kopyali && durum.bulut !== undefined) hkBulutKopyaYaz(u.uid, p, durum.bulut);
   var sonuc = HK_KUYRUK.okunan(p, durum.bulut);
   return fbVeriGecerli(p, sonuc) ? sonuc : val;
 }
@@ -799,6 +830,7 @@ async function fbVefaPaylasimIndeksYaz(anahtarlar, deger) {
 }
 
 async function fbVefaPaylasimYukle() {
+  if (HK_KUYRUK.cevrimdisiMi()) return window._hkVefaSahipUid || "";
   window._hkVefaSahipUid = "";
   if (!_fbDb || typeof HK_ERISIM === "undefined") return "";
   var u = fbMevcutKullanici();
