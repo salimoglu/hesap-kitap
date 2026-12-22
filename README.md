@@ -15,7 +15,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 | Birikim | Para koyma ve çekme (İşlemler ile ortak), dönem özeti, dönüştürme, BES hatırlatması | `js/modules/birikim.js` |
 | Arabam | Km, bakım, muayene, sigorta ve kasko takibi; araç giderleri ve yıllık dökümü | `js/modules/arabam.js` |
 | Kredi K. | Taksit, düzenli ödeme, abonelik kaydı | `js/modules/yukle.js` |
-| Alac/Borc | Peşin, taksitli ve altın alacak/borçlar | `js/modules/alacaklar.js` |
+| Alac/Borc | Kişi kişi alacak ve borçlar; tek ödeme, taksit, döviz ve altın | `js/modules/alacaklar.js` |
 | Altın | Altın listesi ve güncel gram fiyatı | `js/modules/yukle.js` |
 | Ürün * | Ürünlerin günlük kullanım maliyeti | `js/modules/urun.js` |
 | Çocuğum * | Takılan takı ve verilen para | `js/modules/cocugum.js` |
@@ -82,6 +82,7 @@ node tools/test-yedek.js
 node tools/test-butce.js
 node tools/test-birikim.js
 node tools/test-arabam.js
+node tools/test-alacak.js
 node tools/test-tekrar.js
 node tools/test-yaklasan.js
 node tools/test-vefa-excel.js

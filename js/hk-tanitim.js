@@ -83,10 +83,12 @@ var HK_TANITIM = (function () {
       ikon: "🤝",
       baslik: "Alacaklar / Borclar",
       ozet:
-        "Alacaklariniz ve borclariniz ayni sayfada. Telefonda ustte alacak, altta borc; genis ekranda yan yana. Pesin, taksitli ve altin kayitlari.",
+        "Size borclu olanlar ve sizin borclariniz tek ekranda. Tek odeme, taksit, doviz ve altin kayitlari.",
       ipuclari: [
         "Alacaklarım: size borclu kisiler. Borçlarım: sizin borclu oldugunuz kisiler.",
-        "Kisi satirina dokunun. Taksit dairesine dokunun, tik hemen olusur. Tarih ve not icin yesil tike tekrar dokunun.",
+        "Kisiye dokununca kayitlari acilir. Daireye dokunun, odendi olur; yanlislikla bastiysaniz Geri al deyin.",
+        "Kayda dokunarak duzeltebilir veya silebilirsiniz. Odenen taksite dokunarak tarih ve not yazabilirsiniz.",
+        "Tek odemede ileri bir tarih yazarsaniz odeme gunu sayilir.",
       ],
     },
     urun: {
