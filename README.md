@@ -9,7 +9,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 | Sekme | Ne yapar | Dosya |
 |---|---|---|
 | İşlemler | Gelir/gider kaydı, arama; günlük, aylık, yıllık özet | `js/modules/islemler.js` |
-| Bütçe (İşlemler içinde) | Aylık plan ve Excel raporu | `js/modules/yukle.js` |
+| Bütçe (İşlemler içinde) | Aylık plan, gerçekleşen tutar ve Excel raporu | `js/modules/yukle.js`, `js/hk-butce.js` |
 | Birikim | Birikim toplamları, BES hatırlatması, dönüştürme | `js/modules/birikim.js` |
 | Arabam | Araç bilgileri, bakım, sigorta, giderler | `js/modules/arabam.js` |
 | Kredi K. | Taksit, düzenli ödeme, abonelik kaydı | `js/modules/yukle.js` |
@@ -77,6 +77,7 @@ node tools/test-hesap-ayrimi.js
 node tools/test-cevrimdisi.js
 node tools/test-onbellek.js
 node tools/test-yedek.js
+node tools/test-butce.js
 node tools/test-vefa-excel.js
 node tools/test-vefa-paylasim.js
 ```
