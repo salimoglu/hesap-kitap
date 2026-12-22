@@ -80,6 +80,7 @@
       var wrap = document.getElementById("hk-ayar-wrap");
       if (wrap) wrap.classList.add("hidden");
     },
+    menuKapat: menuKapat,
     temaMetinGuncelle: temaMetinGuncelle
   };
 

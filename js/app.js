@@ -36,6 +36,8 @@
     const btnK = document.getElementById("lock-btn-kayit");
     const tKayit = document.getElementById("lock-toggle-kayit");
     const tGiris = document.getElementById("lock-toggle-giris");
+    const unuttum = document.getElementById("lock-sifre-unuttum");
+    if (unuttum) unuttum.classList.toggle("hidden", _kilitKayitModu);
     if (_kilitKayitModu) {
       if (btnG) btnG.classList.add("hidden");
       if (btnK) btnK.classList.remove("hidden");
@@ -475,9 +477,39 @@
   if (lockToggleKayit) lockToggleKayit.addEventListener("click", () => { _kilitKayitModu = true; kilitKayitArayuz(); });
   if (lockToggleGiris) lockToggleGiris.addEventListener("click", () => { _kilitKayitModu = false; kilitKayitArayuz(); });
 
+  function sifreBilgi(metin) {
+    const el = document.getElementById("lock-sifre-bilgi");
+    if (el) { el.textContent = metin; el.classList.toggle("hidden", !metin); }
+  }
+
+  const lockUnuttum = document.getElementById("lock-sifre-unuttum");
+  if (lockUnuttum) {
+    lockUnuttum.addEventListener("click", async () => {
+      const errEl = document.getElementById("fb-auth-error");
+      const emEl = document.getElementById("lock-email");
+      const em = emEl.value.trim();
+      errEl.textContent = "";
+      sifreBilgi("");
+      if (!/^\S+@\S+\.\S+$/.test(em)) {
+        errEl.textContent = em ? "Geçerli bir e-posta adresi yazın." : "Önce yukarıya e-posta adresinizi yazın.";
+        emEl.focus();
+        return;
+      }
+      lockUnuttum.disabled = true;
+      try {
+        await fbSifreSifirla(em);
+        sifreBilgi("Bu adresle bir hesap varsa şifre yenileme bağlantısı gönderildi. Gelmezse gereksiz (spam) klasörüne bakın.");
+      } catch (e) {
+        errEl.textContent = fbAuthHataMetni(e);
+      }
+      lockUnuttum.disabled = false;
+    });
+  }
+
   async function fbAuthCalistir(fonk) {
     const errEl = document.getElementById("fb-auth-error");
     if (errEl) errEl.textContent = "";
+    sifreBilgi("");
     if (typeof fbAuthBekleyenTemizle === "function") fbAuthBekleyenTemizle();
     const emEl = document.getElementById("lock-email");
     const pwEl = document.getElementById("lock-sifre");
