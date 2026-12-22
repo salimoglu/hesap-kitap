@@ -206,7 +206,15 @@ function fbRtdbRef(path) {
   if (!_fbDb) return null;
   var p = String(path || "").replace(/^\/+/, "");
   var u = fbMevcutKullanici();
-  if (u && !u.isAnonymous) return _fbDb.ref("users/" + u.uid + "/" + p);
+  if (u && !u.isAnonymous) {
+    var ref = _fbDb.ref("users/" + u.uid + "/" + p);
+    /* Yazmalar cihazdaki kuyruktan gecer (hk-kuyruk.js) */
+    return {
+      once: function (olay) { return ref.once(olay); },
+      set: function (deger) { return HK_KUYRUK.kaydet(p, deger); },
+      remove: function () { return HK_KUYRUK.kaydet(p, null); }
+    };
+  }
   return _fbDb.ref(p);
 }
 
@@ -238,12 +246,23 @@ async function fbRtdbOku(path) {
       return null;
     }
   }
+  var durum = {};
+  var val = await fbRtdbOkuIc(u, p, durum);
+  if (!fbHalaAyniKullanici(u.uid)) return null;
+  var sonuc = HK_KUYRUK.okunan(p, durum.bulut);
+  return fbVeriGecerli(p, sonuc) ? sonuc : val;
+}
+
+/** durum.bulut: buluttaki ham deger; okuma basarisizsa undefined kalir. */
+async function fbRtdbOkuIc(u, p, durum) {
   var userRef = _fbDb.ref("users/" + u.uid + "/" + p);
   try {
     var userSnap = await userRef.once("value");
-    if (fbVeriGecerli(p, userSnap.val())) return userSnap.val();
+    durum.bulut = userSnap.val();
+    if (fbVeriGecerli(p, durum.bulut)) return durum.bulut;
   } catch (eU) {
     console.warn("[HK] fbRtdbOku user:", p, eU.code || eU.message);
+    return null;
   }
 
   var owner = await fbYoneticiMi(u);
@@ -256,6 +275,7 @@ async function fbRtdbOku(path) {
     var rv = rootSnap.val();
     if (!fbVeriGecerli(p, rv)) return null;
     await userRef.set(rv);
+    durum.bulut = rv;
     console.info("[HK] Kokten users/" + u.uid + "/" + p + " kopyalandi.");
     window._hkVeriTasindi = true;
     return rv;
@@ -977,7 +997,8 @@ async function fbKategorileriYukle() {
     if (!fbHalaAyniKullanici(uid)) return;
     var uzak = fbKategorilerRemoteToArray(val);
     if (uzak.length === 0 || !fbVeriGecerli("kategoriler", val)) {
-      if (yerel.length > 0) {
+      /* Okuma basarisizsa bulutu yerelle ezme */
+      if (yerel.length > 0 && HK_KUYRUK.okunduMu("kategoriler")) {
         fbSyncKategoriler(yerel);
       }
       return;
@@ -1010,7 +1031,8 @@ async function fbIslemleriBuludanOku() {
       var ref = fbRtdbRef("islemler");
       if (!ref) return null;
       var snap = await ref.once("value");
-      return snap.val();
+      if (!fbHalaAyniKullanici(u.uid)) return null;
+      return HK_KUYRUK.okunan("islemler", snap.val());
     } catch (eDirect) {
       console.warn("fbIslemleriBuludanOku:", eDirect);
     }
@@ -1033,7 +1055,7 @@ async function fbVerileriYukle() {
     if (!fbData || !fbVeriGecerli("islemler", fbData)) {
       const mevcut = await IslemlerDB.getAll();
       if (!fbHalaAyniKullanici(uid)) return;
-      if (mevcut.length > 0) {
+      if (mevcut.length > 0 && HK_KUYRUK.okunduMu("islemler")) {
         const obj = {};
         mevcut.forEach(function(item) { obj[String(item.id)] = Object.assign({}, item); });
         var refIs = fbRtdbRef("islemler");
@@ -1041,6 +1063,8 @@ async function fbVerileriYukle() {
       }
       return;
     }
+    /* Buluta henuz ulasmamis kayitlar yerelden silinmesin */
+    fbData = HK_KUYRUK.altKayitlariUygula("islemler", fbData);
     var entries = Object.entries(fbData);
     var gecerli = 0;
     for (var gi = 0; gi < entries.length; gi++) {
@@ -1051,6 +1075,7 @@ async function fbVerileriYukle() {
       return;
     }
     var db = await openDB();
+    if (!fbHalaAyniKullanici(uid)) return;
     if (!db.objectStoreNames.contains("islemler")) {
       console.warn("fbVerileriYukle: islemler deposu yok");
       return;

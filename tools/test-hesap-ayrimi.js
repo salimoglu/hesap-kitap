@@ -28,7 +28,8 @@ function sayfaAc(c) {
         var m = yol.match(/^(.*\/islemler)\/(\w+)$/);
         if (m) { c.bulut[m[1]] = c.bulut[m[1]] || {}; c.bulut[m[1]][m[2]] = c.bulut[yol]; }
       },
-      remove: async function () { delete c.bulut[yol]; }
+      remove: async function () { delete c.bulut[yol]; },
+      transaction: async function (f) { c.bulut[yol] = f(c.bulut[yol] === undefined ? null : c.bulut[yol]); }
     };
   }
   var auth = { get currentUser() { return c.uid ? { uid: c.uid, email: c.uid + "@ornek.test" } : null; }, signOut: async function () { c.uid = null; } };
@@ -48,7 +49,8 @@ function sayfaAc(c) {
   };
   p.window = p;
   vm.createContext(p);
-  ["js/firebase.js", "js/db.js"].forEach(function (f) {
+  ["js/hk-kuyruk.js", "js/firebase.js", "js/db.js"].forEach(function (f) {
+    if (!fs.existsSync(path.join(KOK, f))) return;
     vm.runInContext(fs.readFileSync(path.join(KOK, f), "utf8"), p, { filename: f });
   });
   vm.runInContext("_fbDb = window._fbDb = { ref: window._ref };", Object.assign(p, { _ref: ref }));
