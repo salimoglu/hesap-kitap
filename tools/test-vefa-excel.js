@@ -379,6 +379,13 @@ context.VefaModule.excelOlustur(ornek, simdi).then(function (pack) {
   }).then(function () {
     if (vefaEl.innerHTML.indexOf('id="vf2-excel"') < 0) fail("excel butonu yok");
     if (vefaEl.innerHTML.indexOf("vf2-btn-excel") < 0) fail("excel sinifi yok");
+    if (vefaEl.innerHTML.indexOf('id="vf2-foto"') < 0) fail("foto butonu yok");
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/hk-foto.js"), "utf8"), context);
+    var fmt = [{ id: 164, code: '#,##0.00" ₺"' }, { id: 165, code: "0.0%" }];
+    [[1234567.891, 164, "1.234.567,89 ₺"], [-9000, 164, "-9.000,00 ₺"], [-0.001, 164, "0,00 ₺"], [0.2571, 165, "25,7%"], [1200, 3, "1.200"]].forEach(function (t) {
+      var g = context.HK_FOTO.bicimle(t[0], t[1], fmt);
+      if (g !== t[2]) fail("foto sayi bicimi", g);
+    });
     if (!process.exitCode) console.log("vefa excel raporu tamam");
   });
 }).catch(function (e) {
