@@ -2919,7 +2919,8 @@ function vefaExcelModel(){
       if(od)tahsil+=kp;
       return od?kp:0;
     });
-    return {ay:ayLbl(ay.key), ayTutari:ay.toplamOdeme||0, kisiBasi:kp, tahsil:tahsil, uyeTutar:uyeTutar};
+    return {ay:ayLbl(ay.key), ayTutari:ay.toplamOdeme||0, kisiBasi:kp, tahsil:tahsil, uyeTutar:uyeTutar,
+      odedi:_uyeler.map(function(u){return !!(ay.odemeler&&ay.odemeler[u.id]);})};
   });
   var yatirimlar=[];
   var nakitKalem=[];
@@ -2931,7 +2932,7 @@ function vefaExcelModel(){
         nakitKalem.push({ay:ayLbl(ay.key), tutar:tutar, aciklama:y.aciklama||""});
         yatirimlar.push({ay:ayLbl(ay.key), ad:"Nakit", adet:0, gram:0, deger:tutar, aciklama:y.aciklama||"", nakit:true});
       } else if(TIP_GR[y.tip]){
-        yatirimlar.push({ay:ayLbl(ay.key), ad:TIP_AD[y.tip]||y.tip, adet:y.adet||0, gram:yGram(y), deger:yDeger(y), aciklama:"", nakit:false});
+        yatirimlar.push({ay:ayLbl(ay.key), ad:TIP_AD[y.tip]||y.tip, adet:y.adet||0, gram:yGram(y), deger:yDeger(y), aciklama:"", nakit:false, tip:y.tip});
       }
     });
   });
@@ -2957,8 +2958,16 @@ function vefaExcelModel(){
     tahsilat:tah, maliyet:altin.maliyet, nakitToplam:nakit.toplam,
     altinDeger:altin.guncel_deger, deger:deg, kz:deg-tah,
     altin:altin, nakitKalem:nakitKalem, uyeler:uyeler, uyeAdlari:_uyeler.map(function(u){return u.ad||"Üye";}),
+    uyeKisa:(function(){var m=kisaAdMap(_uyeler);return _uyeler.map(function(u){return m[u.id]||u.ad||"Üye";});})(),
     aylar:aySatir, yatirimlar:yatirimlar, konum:oz, parcalar:parcalar
   };
+}
+/* Altını elinde tutanlar; kişisi ya da adı girilmeyenler de listede kalır. */
+function vefaBorcKisileri(konum){
+  var kimler=(konum.kisiler||[]).slice();
+  if(konum.secilmedi&&konum.secilmedi.adet) kimler.push(Object.assign({},konum.secilmedi,{ad:"Kişi seçilmedi"}));
+  if(konum.disIsimsiz&&konum.disIsimsiz.adet) kimler.push(Object.assign({},konum.disIsimsiz,{ad:"Grup dışı (isim yok)"}));
+  return kimler;
 }
 function vefaExcelStilleri(){
   return {
@@ -3033,7 +3042,6 @@ function vefaExcelStilleri(){
 function vefaDosyaAd(d){
   return "HesapKitap_Vefa_"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
-/* Excel ve foto aynı rapor tanımından üretilir. */
 function vefaRaporSpec(model, simdi){
   var S={
     title:1, sub:2, meta:3, bolum:4, head:5, headL:6,
@@ -3202,11 +3210,7 @@ function vefaRaporSpec(model, simdi){
 
   ara(ozet);
   bolum(ozet,"BORÇTAKİ ALTIN",4);
-  var kimler=(model.konum.kisiler||[]).slice();
-  if(model.konum.secilmedi&&model.konum.secilmedi.adet){
-    kimler.push({ad:"Kişi seçilmedi",adet:model.konum.secilmedi.adet,gram:model.konum.secilmedi.gram,deger:model.konum.secilmedi.deger,tip:model.konum.secilmedi.tip});
-  }
-  if(model.konum.disIsimsiz&&model.konum.disIsimsiz.adet) kimler.push(Object.assign({},model.konum.disIsimsiz,{ad:"Grup dışı (isim yok)"}));
+  var kimler=vefaBorcKisileri(model.konum);
   if(!model.konum.borc.adet){
     notSatiri(ozet,"Borç verilen altın yok. Tamamı elimizde.",4);
   } else {
@@ -3387,7 +3391,7 @@ function vefaRaporSpec(model, simdi){
     sheets:sheets
   };
 }
-function vefaRapor(veri, simdi){
+function vefaRaporModel(veri){
   var geri=null;
   if(veri){
     geri={uyeler:_uyeler,aylar:_aylar,borclar:_borclar,altinDurum:_altinDurum,gram:_gramFiyat};
@@ -3397,24 +3401,137 @@ function vefaRapor(veri, simdi){
     _altinDurum=veri.altinDurum||{};
     _gramFiyat=parseFloat(veri.gramFiyat)||0;
   }
-  var model;
-  try{ model=vefaExcelModel(); }
+  try{ return vefaExcelModel(); }
   finally{
     if(geri){
       _uyeler=geri.uyeler; _aylar=geri.aylar; _borclar=geri.borclar; _altinDurum=geri.altinDurum; _gramFiyat=geri.gram;
     }
   }
-  return vefaRaporSpec(model, simdi);
+}
+/* Foto raporu: Excel'in kopyası değil, konu başına bir görüntü. Tek tek altın dökümü Excel'dedir. */
+function vefaFotoRapor(model, simdi){
+  var AD={gram:"Gram altın",ceyrek:"Çeyrek altın",yarim:"Yarım altın",tam:"Tam altın"};
+  var KISA={gram:"gram",ceyrek:"çeyrek",yarim:"yarım",tam:"tam"};
+  var fiyatVar=!model.degerBilinmiyor;
+  function tl(n){ return (Math.abs(n||0)<0.005?p(0):p(n))+" ₺"; }
+  function gr(n){ return p(n)+" gr"; }
+  function yuzde(n){ return "%"+Math.abs(n*100).toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1}); }
+  function kalin(m,alt,renk){ return {m:m,alt:alt||"",kalin:true,renk:renk}; }
+  function tipler(tip){
+    return ALTIN_TIPLER.filter(function(t){return (tip&&tip[t]||0)>0;}).map(function(t){return tip[t]+" "+KISA[t];}).join(", ")||"—";
+  }
+  /* Gram fiyatı yoksa değer sütunu hiç çizilmez. */
+  function degerli(dizi, h){ return fiyatVar?dizi.concat([h]):dizi; }
+  var DEGER={ad:"GÜNCEL DEĞER",sag:true};
+  function cinsTablo(ad, satirlar, toplam){
+    return {tur:"tablo",ad:ad,
+      sutunlar:degerli([{ad:"CİNS",esnek:true},{ad:"ADET",sag:true},{ad:"GRAM",sag:true}],DEGER),
+      satirlar:satirlar.map(function(o){ return degerli([kalin(o.ad),String(o.adet),gr(o.gram)],tl(o.deger)); }),
+      toplam:degerli(["Toplam",String(toplam.adet),gr(toplam.gram)],tl(toplam.deger))};
+  }
+  var konular=[], altin=model.altin, konum=model.konum;
+
+  var ozet=[];
+  if(fiyatVar){
+    var fark=Math.abs(model.kz)<0.005?0:model.kz;
+    ozet.push({tur:"vurgu",ad:"BUGÜNKÜ TOPLAM DEĞER",deger:tl(model.deger),yon:fark,
+      alt:fark===0?"Kâr veya zarar yok":(tl(Math.abs(fark))+(fark>0?" kâr":" zarar")+(model.tahsilat>0?"  ·  "+yuzde(fark/model.tahsilat):""))});
+  } else {
+    ozet.push({tur:"vurgu",ad:"TOPLAM BİRİKİM",deger:tl(model.tahsilat),yon:0});
+    ozet.push({tur:"not",yazi:"Gram fiyatı girilmedi. Altının bugünkü değeri ve kâr / zarar bu yüzden gösterilmiyor."});
+  }
+  var kartlar=[];
+  if(fiyatVar) kartlar.push({ad:"TOPLAM BİRİKİM",deger:tl(model.tahsilat),alt:model.uyeler.length+" üye, "+model.aylar.length+" ödeme kaydı"});
+  kartlar.push({ad:"ALTINA YATIRILAN",deger:tl(model.maliyet),alt:model.maliyet<0?"Nakit, toplanan paradan fazla":"Birikimden nakit ayrıldıktan sonra"});
+  if(fiyatVar) kartlar.push({ad:"ALTININ BUGÜNKÜ DEĞERİ",deger:tl(model.altinDeger),alt:model.gramFiyat>0?"Gram fiyatı "+tl(model.gramFiyat):""});
+  kartlar.push({ad:"NAKİT BİRİKİM",deger:tl(model.nakitToplam),alt:model.nakitKalem.length?model.nakitKalem.length+" kayıt":"Nakit birikim yok"});
+  kartlar.push({ad:"TOPLAM ALTIN",deger:gr(altin.toplam_gram),alt:altin.toplam_adet+" adet"});
+  kartlar.push({ad:"BORÇTAKİ ALTIN",deger:gr(konum.borc.gram),alt:konum.borc.adet?konum.borc.adet+" adet":"Altının tamamı elimizde",borc:konum.borc.adet>0});
+  ozet.push({tur:"kartlar",kartlar:kartlar});
+  if(fiyatVar&&model.altinDeger>0&&model.nakitToplam>0){
+    ozet.push({tur:"dagilim",ad:"BİRİKİM NEREDE DURUYOR",dilimler:[
+      {deger:model.altinDeger,etiket:"Altın "+yuzde(model.altinDeger/model.deger)},
+      {deger:model.nakitToplam,etiket:"Nakit "+yuzde(model.nakitToplam/model.deger)}
+    ]});
+  }
+  konular.push({dosya:"Ozet",baslik:"Genel durum",aciklama:"Ne birikti, bugün ne ediyor",bloklar:ozet});
+
+  if(model.uyeler.length){
+    konular.push({dosya:"Uyeler",baslik:"Üye birikimleri",aciklama:"Kim ne kadar ödedi",bloklar:[{
+      tur:"tablo",ad:"ÜYELER",
+      sutunlar:[{ad:"ÜYE",esnek:true},{ad:"ÖDEDİĞİ AY",sag:true},{ad:"PAYI",sag:true},{ad:"ÖDEDİĞİ TUTAR",sag:true}],
+      satirlar:model.uyeler.map(function(u){ return [kalin(u.ad,u.rol),String(u.ay),{m:yuzde(u.pay),oran:u.pay},kalin(tl(u.odenen))]; }),
+      toplam:["Toplam ("+model.uyeler.length+" üye)","",model.tahsilat>0?yuzde(1):"—",tl(model.tahsilat)]
+    }]});
+  }
+
+  if(model.aylar.length){
+    var ayToplam=0;
+    var aySatir=model.aylar.slice().reverse().map(function(ay){
+      ayToplam+=ay.ayTutari;
+      var odeyen=model.uyeKisa.filter(function(_,i){return ay.odedi[i];});
+      var eksik=model.uyeKisa.filter(function(_,i){return !ay.odedi[i];});
+      var kim=!odeyen.length?"Ödeme seçilmedi":(!eksik.length?"Herkes ödedi":
+        (odeyen.length>4&&eksik.length<odeyen.length?eksik.join(", ")+" dışında herkes":odeyen.join(", ")));
+      return [kalin(ay.ay),kim,tl(ay.kisiBasi),kalin(tl(ay.ayTutari))];
+    });
+    var ayBlok=[{tur:"tablo",ad:"AY AY BİRİKİM",
+      sutunlar:[{ad:"AY"},{ad:"ÖDEYENLER",esnek:true},{ad:"KİŞİ BAŞI",sag:true},{ad:"AY TOPLAMI",sag:true}],
+      satirlar:aySatir, toplam:["Toplam",model.aylar.length+" kayıt","",tl(ayToplam)]}];
+    if(Math.abs(ayToplam-model.tahsilat)>0.01) ayBlok.push({tur:"not",yazi:"Ödeyeni seçilmeyen kayıtlar toplam birikime girmez. Üyelere işlenen tutar: "+tl(model.tahsilat)+"."});
+    konular.push({dosya:"Aylar",baslik:"Aylık birikim",aciklama:"Hangi ay ne toplandı, kimler ödedi. En yeni ay üstte.",bloklar:ayBlok});
+  }
+
+  if(model.yatirimlar.length){
+    var yBlok=[];
+    var cinsler=ALTIN_TIPLER.filter(function(t){return ((altin.tipDetay[t]||{}).adet||0)>0;}).map(function(t){
+      var o=altin.tipDetay[t]; return {ad:AD[t],adet:o.adet,gram:o.gram,deger:o.deger};
+    });
+    if(cinsler.length) yBlok.push(cinsTablo("CİNSİNE GÖRE ALTIN",cinsler,{adet:altin.toplam_adet,gram:altin.toplam_gram,deger:altin.guncel_deger}));
+    yBlok.push({tur:"tablo",ad:"AY AY YATIRIM",
+      sutunlar:[{ad:"AY"},{ad:"NE ALINDI",esnek:true},{ad:"GRAM",sag:true},{ad:fiyatVar?"GÜNCEL DEĞER":"TUTAR",sag:true}],
+      satirlar:model.yatirimlar.slice().reverse().map(function(y){
+        if(y.nakit) return [y.ay,kalin("Nakit",y.aciklama),"—",tl(y.deger)];
+        return [y.ay,kalin(y.adet+" "+KISA[y.tip]),gr(y.gram),fiyatVar?tl(y.deger):"—"];
+      }),
+      toplam:["Toplam","",gr(altin.toplam_gram),fiyatVar?tl(model.deger):"—"]});
+    konular.push({dosya:"Yatirimlar",baslik:"Yatırımlar",aciklama:"Birikimle ne alındı."+(fiyatVar?" Değerler bugünkü gram fiyatıyla.":""),bloklar:yBlok});
+  }
+
+  if(model.parcalar.length){
+    function yerKart(ad,o,borc){ return {ad:ad,deger:gr(o.gram),alt:o.adet+" adet"+(fiyatVar?"  ·  "+tl(o.deger):""),borc:borc}; }
+    var nBlok=[{tur:"kartlar",kartlar:[yerKart("ELİMİZDE",konum.elimde),yerKart("BORÇTA",konum.borc,konum.borc.adet>0)]}];
+    if(konum.borc.adet){
+      nBlok.push({tur:"tablo",ad:"BORÇTAKİ ALTIN KİMDE",
+        sutunlar:degerli([{ad:"KİŞİ",esnek:true},{ad:"ADET",sag:true},{ad:"GRAM",sag:true}],DEGER),
+        satirlar:vefaBorcKisileri(konum).map(function(k){ return degerli([kalin(k.ad,tipler(k.tip),"borc"),String(k.adet),gr(k.gram)],tl(k.deger)); }),
+        toplam:degerli(["Toplam",String(konum.borc.adet),gr(konum.borc.gram)],tl(konum.borc.deger))});
+    } else nBlok.push({tur:"not",yazi:"Borç verilen altın yok. Tamamı elimizde."});
+    if(konum.elimde.adet){
+      nBlok.push(cinsTablo("ELİMİZDEKİ ALTIN",ALTIN_TIPLER.filter(function(t){return konum.elimde.tip[t]>0;}).map(function(t){
+        var g=konum.elimde.tip[t]*TIP_GR[t];
+        return {ad:AD[t],adet:konum.elimde.tip[t],gram:g,deger:g*model.gramFiyat};
+      }),konum.elimde));
+    }
+    konular.push({dosya:"Altin-Nerede",baslik:"Altın nerede",aciklama:"Ne kadarı elimizde, ne kadarı kimde",bloklar:nBlok});
+  }
+
+  return {
+    ust:"HESAP KİTAP  ·  VEFA",
+    tarih:simdi.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}),
+    alt:(model.gramFiyat>0?"Gram fiyatı "+tl(model.gramFiyat):"Gram fiyatı girilmedi")+"   ·   Tutarlar Türk Lirası",
+    konular:konular
+  };
 }
 function vefaExcelOlustur(veri, simdi){
   if(typeof HK_XLSX==="undefined")return Promise.resolve(null);
   simdi=simdi||new Date();
-  return HK_XLSX.build(vefaRapor(veri,simdi)).then(function(bytes){ return {bytes:bytes, dosya:vefaDosyaAd(simdi)+".xlsx"}; });
+  return HK_XLSX.build(vefaRaporSpec(vefaRaporModel(veri),simdi)).then(function(bytes){ return {bytes:bytes, dosya:vefaDosyaAd(simdi)+".xlsx"}; });
 }
 function vefaFotoOlustur(veri, simdi){
-  if(typeof HK_XLSX==="undefined"||typeof HK_FOTO==="undefined")return Promise.reject(new Error("Foto modülü yüklenmedi"));
+  if(typeof HK_FOTO==="undefined")return Promise.reject(new Error("Foto modülü yüklenmedi"));
   simdi=simdi||new Date();
-  return HK_FOTO.olustur(vefaRapor(veri,simdi),vefaDosyaAd(simdi));
+  return HK_FOTO.olustur(vefaFotoRapor(vefaRaporModel(veri),simdi),vefaDosyaAd(simdi));
 }
 var _vfFotoBusy=false;
 function vefaFotoIndir(){
@@ -3566,7 +3683,7 @@ function render(){
     h+='<button type="button" class="vf2-btn-gold" id="vf2-yatirim-btn">+ Yatırım</button>';
   }
   h+='<button type="button" class="vf2-btn-excel" id="vf2-excel" title="Yatırım ve birikim özetini Excel olarak indir">&#8595; Excel</button>';
-  h+='<button type="button" class="vf2-btn-excel vf2-btn-foto" id="vf2-foto" title="Excel raporunun görüntüsünü foto (PNG) olarak indir">&#8595; Foto</button>';
+  h+='<button type="button" class="vf2-btn-excel vf2-btn-foto" id="vf2-foto" title="Raporu konu konu ayrı fotolar (PNG) olarak indir">&#8595; Foto</button>';
   h+='</div>';
   h+='</div>';
 
@@ -4117,7 +4234,7 @@ function vefaOnizleme(veri){
   return html;
 }
 async function vinit(){await fbYukle();render();}
-return{init:vinit,excelIndir:vefaExcelIndir,excelOlustur:vefaExcelOlustur,fotoIndir:vefaFotoIndir,fotoOlustur:vefaFotoOlustur,uyeOrtalamalari:vefaUyeOrtalamalari,onizleme:vefaOnizleme,ayKaydet:ayKaydet};
+return{init:vinit,excelIndir:vefaExcelIndir,excelOlustur:vefaExcelOlustur,fotoIndir:vefaFotoIndir,fotoOlustur:vefaFotoOlustur,fotoRapor:function(veri,simdi){return vefaFotoRapor(vefaRaporModel(veri),simdi);},uyeOrtalamalari:vefaUyeOrtalamalari,onizleme:vefaOnizleme,ayKaydet:ayKaydet};
 })();
 
 
