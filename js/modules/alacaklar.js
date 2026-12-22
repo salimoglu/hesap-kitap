@@ -26,6 +26,7 @@ function hkAlacakDuzenleBirlestir(eski, kayit){
     }
     kayit.odemeler=o;
   }
+  if(eski.kismi)kayit.kismi=eski.kismi;
   return kayit;
 }
 var AlacaklarModule = (function () {
@@ -56,7 +57,7 @@ var AlacaklarModule = (function () {
   var _gramTL = 0, _uid = null, _ara = "";
   /* Ekranda açık duranlar; yeniden çizimde korunur */
   var _acik = {};
-  /* Açık form: {tur: "kayit" | "taksit", yan, id, kisi, no, tip, yeniYan} */
+  /* Açık form: {tur: "kayit" | "taksit" | "kismi", yan, id, kisi, no, oid, tip, yeniYan} */
   var _form = null, _modalKoruma = 0, _arkaBasildi = false;
 
   /* —— Yazım —— */
@@ -119,6 +120,8 @@ var AlacaklarModule = (function () {
       kk.taksitSayisi = Math.max(1, parseInt(kk.taksitSayisi, 10) || Object.keys(o).length);
       if (!kk.basTarih) kk.basTarih = String(kk.tarih || hkBugun()).slice(0, 7);
     } else if (!kk.tarih) kk.tarih = hkBugun();
+    /* Kısmi ödemeler: {id, tarih, tutar, no}; altında tutar gramdır, no yalnız taksitte vardır */
+    kk.kismi = Object.values(kk.kismi || {}).filter(function (x) { return x && x.tutar > 0; });
     if (kk.tip === "altin") {
       kk.altinTur = altinBul(kk.altinTur).key;
       kk.altinAdet = parseFloat(kk.altinAdet) || 1;
@@ -126,17 +129,24 @@ var AlacaklarModule = (function () {
     return kk;
   }
   function altinGram(k) { return altinBul(k.altinTur).gram * k.altinAdet; }
+  function yuvarla(n) { return Math.round(n * 1e4) / 1e4; }
+  /** Kısmi ödemelerin toplamı; no verilirse yalnız o taksitinki */
+  function alinan(k, no) {
+    return yuvarla(k.kismi.reduce(function (s, x) { return s + (no === undefined || x.no === no ? x.tutar : 0); }, 0));
+  }
+  /** Kaydın birimiyle yazım: TL, döviz veya gram */
+  function miktarYaz(k, n) { return k.tip === "altin" ? sayi(n) + " gr" : tutarYaz(n, k.doviz); }
+  function asil(k) { return k.tip === "altin" ? altinGram(k) : k.tutar; }
   function taksitPlan(k) {
     return hkTaksitPaylari(k.tutar, k.taksitSayisi).map(function (tutar, i) {
-      var o = k.odemeler[i];
-      return { ay: ayEkle(k.basTarih, i), tutar: tutar, no: i + 1, odendi: !!o, tarih: (o && o.tarih) || "", not: (o && o.not) || "" };
+      var o = k.odemeler[i], kal = o ? 0 : Math.max(0, yuvarla(tutar - alinan(k, i)));
+      return { ay: ayEkle(k.basTarih, i), tutar: tutar, kalan: kal, no: i + 1, odendi: kal <= 0, tarih: (o && o.tarih) || "", not: (o && o.not) || "" };
     });
   }
   /** Ödenmemiş tutar; altında gram */
   function kalan(k) {
-    if (k.tip === "altin") return k.odendi ? 0 : altinGram(k);
-    if (k.tip === "pesin") return k.odendi ? 0 : k.tutar;
-    return Math.round(taksitPlan(k).reduce(function (s, t) { return s + (t.odendi ? 0 : t.tutar); }, 0) * 100) / 100;
+    if (k.tip !== "taksit") return k.odendi ? 0 : Math.max(0, yuvarla(asil(k) - alinan(k)));
+    return yuvarla(taksitPlan(k).reduce(function (s, t) { return s + t.kalan; }, 0));
   }
   function acikMi(k) { return kalan(k) > 0; }
 
@@ -231,31 +241,45 @@ var AlacaklarModule = (function () {
     return (l.length ? l : [bos]).map(function (x) { return "<span>" + x + "</span>"; }).join("");
   }
 
+  /** Kısmi ödeme satırları; no verilirse yalnız o taksitinki */
+  function kismiHtml(yan, k, no) {
+    return k.kismi.filter(function (x) { return no === undefined || x.no === no; }).map(function (x) {
+      return '<button type="button" class="al-taksit al-kismi' + (no === undefined ? "" : " al-kismi-ic") + '"' + veri("kismi", yan, k.id) + ' data-oid="' + hkEsc(x.id) + '" title="Düzenle"><span class="bk-kalem-ad"><span>' + tarihYaz(x.tarih) +
+        ' <i aria-hidden="true">✎</i></span></span><span class="al-tutar">' + miktarYaz(k, x.tutar) + "</span></button>";
+    }).join("");
+  }
   function taksitHtml(yan, k, t) {
     var gec = !t.odendi && t.ay < hkBugun().slice(0, 7);
-    var alt = t.odendi ? [tarihYaz(t.tarih), t.not].filter(Boolean).join(" · ") : gec ? "Gecikti" : "";
+    var alt = t.odendi ? [tarihYaz(t.tarih), t.not].filter(Boolean).join(" · ") : [gec ? "Gecikti" : "", t.kalan < t.tutar ? "Kalan " + tutarYaz(t.kalan, k.doviz) : ""].filter(Boolean).join(" · ");
     return '<button type="button" class="al-taksit"' + veri("taksit", yan, k.id) + ' data-no="' + (t.no - 1) + '" title="' +
       (t.odendi ? "Tarih, not veya geri alma" : yan.bitti + " işaretle") + '"><i class="al-tik' + (t.odendi ? " al-tikli" : "") + '">' + TIK + '</i><span class="bk-kalem-ad"><b>' +
       ayYaz(t.ay) + " <small>" + t.no + "/" + k.taksitSayisi + "</small></b>" + (alt ? '<span class="' + (gec ? "al-s2" : "") + '">' + hkEsc(alt) + "</span>" : "") +
-      '</span><span class="al-tutar">' + tutarYaz(t.tutar, k.doviz) + "</span></button>";
+      '</span><span class="al-tutar">' + tutarYaz(t.tutar, k.doviz) + "</span></button>" + kismiHtml(yan, k, t.no - 1);
+  }
+  function cubukHtml(key, oran, metin, ic) {
+    return '<details class="al-plan" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + '><summary><span class="bk-donem-cubuk" aria-hidden="true"><i style="width:' + Math.round(oran * 100) +
+      '%"></i></span><span>' + metin + "</span></summary>" + ic + "</details>";
   }
 
   /** Her kayıt aynı biçimde bir kart: üstte adı ve kalanı, altta yapılacak iş ve düğmesi */
   function kayitHtml(yan, k) {
-    var bitti = !acikMi(k), taksit = k.tip === "taksit", d = durum(k), is = bitti ? "Geri aç" : yan.bitti, plan = "", bilgi, no = "";
+    var bitti = !acikMi(k), taksit = k.tip === "taksit", d = durum(k), is = bitti ? "Geri aç" : yan.bitti, plan = "", bilgi, no = "", key = "k|" + k.id, bittiMetni = yan.bitti.toLocaleLowerCase("tr-TR");
     var em = d.seviye || (d.metin && !taksit) ? ' · <em class="al-s' + d.seviye + '">' + d.metin + "</em>" : "";
     if (taksit) {
-      var l = taksitPlan(k), siradaki = l.find(function (t) { return !t.odendi; }), key = "k|" + k.id;
+      var l = taksitPlan(k), siradaki = l.find(function (t) { return !t.odendi; });
       var odenen = l.filter(function (t) { return t.odendi; }).length;
       if (siradaki) {
-        bilgi = "<b>" + ayYaz(siradaki.ay) + " taksiti</b><span>" + tutarYaz(siradaki.tutar, k.doviz) + em + "</span>";
+        bilgi = "<b>" + ayYaz(siradaki.ay) + " taksiti</b><span>" + (siradaki.kalan < siradaki.tutar ? "Kalan " : "") + tutarYaz(siradaki.kalan, k.doviz) + em + "</span>";
         no = ' data-no="' + (siradaki.no - 1) + '"';
       }
-      plan = '<details class="al-plan" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + '><summary><span class="bk-donem-cubuk" aria-hidden="true"><i style="width:' + Math.round(odenen / l.length * 100) +
-        '%"></i></span><span>' + odenen + "/" + l.length + " taksit " + yan.bitti.toLocaleLowerCase("tr-TR") + "</span></summary>" + l.map(function (t) { return taksitHtml(yan, k, t); }).join("") + "</details>";
-    } else bilgi = "<span>" + tarihYaz(k.tarih) + em + "</span>";
+      plan = cubukHtml(key, odenen / l.length, odenen + "/" + l.length + " taksit " + bittiMetni, l.map(function (t) { return taksitHtml(yan, k, t); }).join(""));
+    } else {
+      bilgi = "<span>" + tarihYaz(k.tarih) + em + "</span>";
+      if (k.kismi.length) plan = cubukHtml(key, Math.min(1, alinan(k) / asil(k)), miktarYaz(k, alinan(k)) + " " + bittiMetni, kismiHtml(yan, k));
+    }
+    if (!bitti) bilgi += '<button type="button" class="al-kismi-btn"' + veri("kismi", yan, k.id) + ">Kısmi ödeme</button>";
     /* Kapanan kayıtta kalan yerine asıl tutar yazılır */
-    var tutar = k.tip === "altin" ? sayi(altinGram(k)) + " gr" : tutarYaz(bitti ? k.tutar : kalan(k), k.doviz);
+    var tutar = miktarYaz(k, bitti ? asil(k) : kalan(k));
     return '<div class="al-kayit' + (bitti ? " al-bitti" : "") + '"><button type="button" class="al-git"' + veri("kayit", yan, k.id) + ' title="Düzenle"><b>' + hkEsc(kayitAdi(k)) +
       ' <i aria-hidden="true">✎</i></b><span class="al-tutar">' + tutar + "</span></button>" +
       (bilgi ? '<div class="al-is"><span class="bk-kalem-ad">' + bilgi + '</span><button type="button" class="al-is-btn"' + veri(taksit ? "taksit" : "tik", yan, k.id) + no +
@@ -384,6 +408,26 @@ var AlacaklarModule = (function () {
     };
   }
 
+  /** Kısmi ödemeye yazılabilecek en çok tutar; düzenlenirken kendi tutarı da sayılır */
+  function kismiSinir(k, o) {
+    if (!o) return kalan(k);
+    var pay = k.tip === "taksit" ? taksitPlan(k)[o.no].tutar : asil(k);
+    return yuvarla(Math.max(o.tutar, pay - alinan(k, o.no) + o.tutar));
+  }
+  function kismiFormu(f) {
+    var k = kayitBul(YANLAR[f.yan], f.id), o = k.kismi.find(function (x) { return x.id === f.oid; }), altin = k.tip === "altin";
+    /* Altın, kaydın kendi türünden adetle yazılır */
+    f.birim = altin ? altinBul(k.altinTur).gram : 1;
+    return {
+      baslik: "Kısmi ödeme",
+      ic: '<div class="tk-cift">' + alan("al-f-tutar", altin ? "Adet (" + altinBul(k.altinTur).label.toLocaleLowerCase("tr-TR") + ")" : "Tutar (" + sembol(k.doviz) + ")",
+        girdi("al-f-tutar", o ? virgullu(yuvarla(o.tutar / f.birim)) : "", 'type="text" inputmode="decimal" placeholder="0"')) +
+        alan("al-f-tarih", "Tarih", girdi("al-f-tarih", o ? o.tarih : hkBugun(), 'type="date"')) + "</div>" +
+        '<p class="ar-yardim">' + (o ? "En çok " : "Kalan ") + miktarYaz(k, kismiSinir(k, o)) + (!o && k.tip === "taksit" ? ". Sıradaki taksitten düşer, fazlası sonrakilere geçer." : "") + "</p>",
+      sil: o ? "Sil" : "", odak: o ? "" : "al-f-tutar"
+    };
+  }
+
   /** Seçili türün alanlarını gösterir, altına hesabı yazar. */
   function formYenile() {
     var f = _form;
@@ -410,7 +454,7 @@ var AlacaklarModule = (function () {
     _form = f;
     /* Geri al çubuğu Kaydet düğmesini örtmesin */
     hkGeriAlKapat();
-    var o = { kayit: kayitFormu, taksit: taksitFormu }[f.tur](f), m = $("al-modal");
+    var o = { kayit: kayitFormu, taksit: taksitFormu, kismi: kismiFormu }[f.tur](f), m = $("al-modal");
     $("al-modal-baslik").textContent = o.baslik;
     $("al-modal-ic").innerHTML = o.ic + '<p class="tk-hata" id="al-hata" role="alert"></p>';
     $("al-sil").textContent = o.sil;
@@ -443,7 +487,7 @@ var AlacaklarModule = (function () {
   function kayitKaydet(f) {
     var yan = YANLAR[f.yan], hedef = YANLAR[f.yeniYan], kisi = deger("al-f-kisi");
     if (!kisi) return hata("Kişi yazın.", "al-f-kisi");
-    var k = { id: uid(), tip: f.tip, kisi: kisi, aciklama: deger("al-f-not") };
+    var k = { id: uid(), tip: f.tip, kisi: kisi, aciklama: deger("al-f-not"), kismi: [] };
     if (f.tip === "altin") {
       k.altinTur = $("al-f-altin").value;
       k.altinAdet = adetOku(deger("al-f-adet"));
@@ -465,7 +509,17 @@ var AlacaklarModule = (function () {
       if (!k.tarih) return hata("Tarih seçin.", "al-f-tarih");
     }
     var sira = yan.kayitlar.findIndex(function (x) { return x.id === f.id; });
-    if (sira >= 0) hkAlacakDuzenleBirlestir(yan.kayitlar[sira], k);
+    var eski = yan.kayitlar[sira];
+    if (eski && eski.kismi.length) {
+      if (eski.tip !== k.tip) return hata("Kısmi ödemesi olan kaydın türü değişmez. Önce kısmi ödemeleri silin.", "al-f-kisi");
+      if (asil(k) < alinan(eski)) return hata("Kısmi ödemelerin toplamından (" + miktarYaz(k, alinan(eski)) + ") az olamaz.", f.tip === "altin" ? "al-f-adet" : "al-f-tutar");
+    }
+    if (sira >= 0) hkAlacakDuzenleBirlestir(eski, k);
+    /* Taksitlerin tutarı değiştiyse kısmi ödemeler yeni taksitlere yeniden bölünür */
+    if (eski && k.tip === "taksit" && (k.tutar !== eski.tutar || k.taksitSayisi !== eski.taksitSayisi)) {
+      k.kismi = eski.kismi.filter(function (x) { return k.odemeler[x.no]; });
+      eski.kismi.forEach(function (x) { if (!eski.odemeler[x.no]) k.kismi = k.kismi.concat(taksitlereBol(k, x.tutar, x.tarih)); });
+    }
     if (sira >= 0 && hedef === yan) yan.kayitlar[sira] = k;
     else {
       if (sira >= 0) yan.kayitlar.splice(sira, 1);
@@ -478,11 +532,55 @@ var AlacaklarModule = (function () {
     kayitBul(YANLAR[f.yan], f.id).odemeler[f.no] = hkAlacakOdemeSakla({ tarih: deger("al-f-tarih"), not: deger("al-f-not") });
     return true;
   }
+  /** Ödemeyi sıradaki taksitlere böler */
+  function taksitlereBol(k, tutar, tarih) {
+    var l = [];
+    taksitPlan(k).forEach(function (t) {
+      var pay = Math.min(tutar, t.kalan);
+      if (pay > 0) l.push({ id: uid(), tarih: tarih, tutar: pay, no: t.no - 1 });
+      tutar = yuvarla(tutar - pay);
+    });
+    return l;
+  }
+  function kismiKaydet(f) {
+    var yan = YANLAR[f.yan], k = kayitBul(yan, f.id), o = k.kismi.find(function (x) { return x.id === f.oid; });
+    var tutar = yuvarla((k.tip === "altin" ? adetOku : tutarOku)(deger("al-f-tutar")) * f.birim), tarih = deger("al-f-tarih"), sinir = kismiSinir(k, o);
+    if (!(tutar > 0)) return hata(k.tip === "altin" ? "Adet yazın." : "Tutar yazın.", "al-f-tutar");
+    if (tutar > sinir) return hata("En çok " + miktarYaz(k, sinir) + " yazabilirsiniz.", "al-f-tutar");
+    if (!tarih) return hata("Tarih seçin.", "al-f-tarih");
+    if (o) {
+      o.tutar = tutar;
+      o.tarih = tarih;
+      return true;
+    }
+    var yeni = k.tip === "taksit" ? taksitlereBol(k, tutar, tarih) : [{ id: uid(), tarih: tarih, tutar: tutar }];
+    k.kismi = k.kismi.concat(yeni);
+    hkGeriAlGoster(miktarYaz(k, tutar) + " " + yan.bitti.toLocaleLowerCase("tr-TR"), function () {
+      var g = kayitBul(yan, f.id);
+      if (!g) return;
+      g.kismi = g.kismi.filter(function (x) { return !yeni.some(function (y) { return y.id === x.id; }); });
+      return kaydetVeCiz(yan);
+    });
+    return true;
+  }
+  function kismiSil(yan, id, oid) {
+    var k = kayitBul(yan, id), sira = k ? k.kismi.findIndex(function (x) { return x.id === oid; }) : -1;
+    if (sira < 0) return;
+    var silinen = k.kismi.splice(sira, 1)[0];
+    hkGeriAlGoster("Kısmi ödeme silindi", function () {
+      var g = kayitBul(yan, id);
+      if (!g) return;
+      hkGeriKoy(g.kismi, silinen, sira);
+      return kaydetVeCiz(yan);
+    });
+    return kaydetVeCiz(yan);
+  }
   async function formKaydet() {
     var f = _form, yan = YANLAR[f.yan];
     /* Form açıkken kayıt başka cihazdan silinmiş olabilir */
-    if (f.id && !kayitBul(yan, f.id)) return formKapat();
-    if ({ kayit: kayitKaydet, taksit: taksitKaydet }[f.tur](f) !== true) return;
+    var k = f.id && kayitBul(yan, f.id);
+    if (f.id && (!k || (f.oid && !k.kismi.some(function (x) { return x.id === f.oid; })))) return formKapat();
+    if ({ kayit: kayitKaydet, taksit: taksitKaydet, kismi: kismiKaydet }[f.tur](f) !== true) return;
     formKapat();
     /* Alacak ile borç arasında taşınan kayıt önce yeni yerine yazılır */
     if (f.yeniYan && f.yeniYan !== f.yan) {
@@ -495,6 +593,7 @@ var AlacaklarModule = (function () {
   function formdanSil() {
     var f = _form, yan = YANLAR[f.yan];
     formKapat();
+    if (f.tur === "kismi") return kismiSil(yan, f.id, f.oid);
     if (f.tur === "taksit") return taksitYaz(yan, f.id, f.no, null, "Taksit yeniden açıldı");
     var sira = yan.kayitlar.findIndex(function (x) { return x.id === f.id; });
     if (sira < 0) return;
@@ -530,6 +629,8 @@ var AlacaklarModule = (function () {
     }
     var k = kayitBul(yan, id);
     if (!k) return;
+    /* Kısmi ödemelerle kapandıysa son ödeme silinerek açılır */
+    if (!k.odendi && !acikMi(k)) return k.kismi.length ? kismiSil(yan, id, k.kismi[k.kismi.length - 1].id) : undefined;
     var yeni = !k.odendi;
     hkGeriAlGoster(k.kisi + ": " + (yeni ? yan.bitti.toLocaleLowerCase("tr-TR") : "yeniden açıldı"), function () { return yaz(!yeni); });
     return yaz(yeni);
@@ -540,11 +641,14 @@ var AlacaklarModule = (function () {
     if (!b) return;
     var is = b.dataset.is, yan = YANLAR[b.dataset.yan], id = b.dataset.id;
     if (is === "kayit") formAc({ tur: "kayit", yan: yan.key, id: id, kisi: b.dataset.kisi });
+    else if (is === "kismi") formAc({ tur: "kismi", yan: yan.key, id: id, oid: b.dataset.oid });
     else if (is === "tik") return tikle(yan, id);
     else if (is === "taksit") {
       var no = Number(b.dataset.no), k = kayitBul(yan, id);
       if (!k) return;
+      var son = k.kismi.filter(function (x) { return x.no === no; }).pop();
       if (k.odemeler[no]) formAc({ tur: "taksit", yan: yan.key, id: id, no: no });
+      else if (taksitPlan(k)[no].odendi) { if (son) formAc({ tur: "kismi", yan: yan.key, id: id, oid: son.id }); }
       else return taksitYaz(yan, id, no, true, ayYaz(ayEkle(k.basTarih, no)) + " taksiti " + yan.bitti.toLocaleLowerCase("tr-TR"));
     }
     else if (is === "kapat") formKapat();
@@ -604,8 +708,8 @@ var AlacaklarModule = (function () {
   function acikBorclar() {
     return YANLAR.borc.kayitlar.filter(acikMi).map(function (k) {
       return {
-        id: k.id, tip: k.tip, kisi: String(k.kisi || "?").trim(), aciklama: k.aciklama || "", tarih: k.tarih || "", tutar: k.tutar || 0, sembol: sembol(k.doviz),
-        altin: k.tip === "altin" ? sayi(k.altinAdet) + " " + altinBul(k.altinTur).label.toLocaleLowerCase("tr-TR") : "", plan: k.tip === "taksit" ? taksitPlan(k) : []
+        id: k.id, tip: k.tip, kisi: String(k.kisi || "?").trim(), aciklama: k.aciklama || "", tarih: k.tarih || "", tutar: k.tip === "altin" ? 0 : kalan(k), sembol: sembol(k.doviz),
+        altin: k.tip === "altin" ? sayi(kalan(k) / altinBul(k.altinTur).gram) + " " + altinBul(k.altinTur).label.toLocaleLowerCase("tr-TR") : "", plan: k.tip === "taksit" ? taksitPlan(k).map(function (t) { return Object.assign(t, { tutar: t.odendi ? t.tutar : t.kalan }); }) : []
       };
     });
   }
