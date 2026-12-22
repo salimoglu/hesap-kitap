@@ -2841,10 +2841,10 @@ function vefaExcelStilleri(){
   };
 }
 function vefaDosyaAd(d){
-  return "HesapKitap_Vefa_"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".xlsx";
+  return "HesapKitap_Vefa_"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
-function vefaExcelDosyasi(model, simdi){
-  if(typeof HK_XLSX==="undefined")return Promise.resolve(null);
+/* Excel ve foto aynı rapor tanımından üretilir. */
+function vefaRaporSpec(model, simdi){
   var S={
     title:1, sub:2, meta:3, bolum:4, head:5, headL:6,
     lbl:7, lblA:8, txt:9, txtA:10, num:11, numA:12, gr:13, grA:14, ad:15, adA:16, pct:17, pctA:18,
@@ -3189,15 +3189,15 @@ function vefaExcelDosyasi(model, simdi){
       {min:1,max:1,width:16},{min:2,max:2,width:16},{min:3,max:3,width:14},{min:4,max:4,width:18},{min:5,max:5,width:14},{min:6,max:6,width:28},{min:7,max:7,width:20}
     ]})
   ];
-  return HK_XLSX.build({
+  return {
     title:"Vefa yatırım ve birikim",
     creator:"Hesap Kitap",
     now:simdi,
     styles:vefaExcelStilleri(),
     sheets:sheets
-  }).then(function(bytes){ return {bytes:bytes, dosya:vefaDosyaAd(simdi)}; });
+  };
 }
-function vefaExcelOlustur(veri, simdi){
+function vefaRapor(veri, simdi){
   var geri=null;
   if(veri){
     geri={uyeler:_uyeler,aylar:_aylar,borclar:_borclar,altinDurum:_altinDurum,gram:_gramFiyat};
@@ -3214,7 +3214,28 @@ function vefaExcelOlustur(veri, simdi){
       _uyeler=geri.uyeler; _aylar=geri.aylar; _borclar=geri.borclar; _altinDurum=geri.altinDurum; _gramFiyat=geri.gram;
     }
   }
-  return vefaExcelDosyasi(model, simdi||new Date());
+  return vefaRaporSpec(model, simdi);
+}
+function vefaExcelOlustur(veri, simdi){
+  if(typeof HK_XLSX==="undefined")return Promise.resolve(null);
+  simdi=simdi||new Date();
+  return HK_XLSX.build(vefaRapor(veri,simdi)).then(function(bytes){ return {bytes:bytes, dosya:vefaDosyaAd(simdi)+".xlsx"}; });
+}
+function vefaFotoOlustur(veri, simdi){
+  if(typeof HK_XLSX==="undefined"||typeof HK_FOTO==="undefined")return Promise.reject(new Error("Foto modülü yüklenmedi"));
+  simdi=simdi||new Date();
+  return HK_FOTO.olustur(vefaRapor(veri,simdi),vefaDosyaAd(simdi));
+}
+var _vfFotoBusy=false;
+function vefaFotoIndir(){
+  if(_vfFotoBusy)return Promise.resolve();
+  _vfFotoBusy=true;
+  return vefaFotoOlustur(null,new Date()).then(function(fotolar){
+    return HK_FOTO.indir(fotolar);
+  }).catch(function(e){
+    if(typeof console!=="undefined"&&console.error)console.error("[Vefa] foto",e);
+    alert("Foto oluşturulamadı. Sayfayı yenileyip tekrar deneyin.");
+  }).then(function(){ _vfFotoBusy=false; });
 }
 function vefaExcelIndir(){
   if(typeof HK_XLSX==="undefined"||_vfExcelBusy)return Promise.resolve();
@@ -3355,6 +3376,7 @@ function render(){
     h+='<button type="button" class="vf2-btn-gold" id="vf2-yatirim-btn">+ Yatırım</button>';
   }
   h+='<button type="button" class="vf2-btn-excel" id="vf2-excel" title="Yatırım ve birikim özetini Excel olarak indir">&#8595; Excel</button>';
+  h+='<button type="button" class="vf2-btn-excel vf2-btn-foto" id="vf2-foto" title="Excel raporunun görüntüsünü foto (PNG) olarak indir">&#8595; Foto</button>';
   h+='</div>';
   h+='</div>';
 
@@ -3698,6 +3720,8 @@ function ozetYenile(){
 function bagla(){
   var excelBtn=$("vf2-excel");
   if(excelBtn)excelBtn.addEventListener("click",function(e){e.preventDefault();vefaExcelIndir();});
+  var fotoBtn=$("vf2-foto");
+  if(fotoBtn)fotoBtn.addEventListener("click",function(e){e.preventDefault();vefaFotoIndir();});
   document.querySelectorAll("[data-pfiltre]").forEach(function(btn){
     btn.addEventListener("click",function(e){
       e.preventDefault();
@@ -3898,7 +3922,7 @@ function vefaOnizleme(veri){
   return html;
 }
 async function vinit(){await fbYukle();render();}
-return{init:vinit,excelIndir:vefaExcelIndir,excelOlustur:vefaExcelOlustur,uyeOrtalamalari:vefaUyeOrtalamalari,onizleme:vefaOnizleme,ayKaydet:ayKaydet};
+return{init:vinit,excelIndir:vefaExcelIndir,excelOlustur:vefaExcelOlustur,fotoIndir:vefaFotoIndir,fotoOlustur:vefaFotoOlustur,uyeOrtalamalari:vefaUyeOrtalamalari,onizleme:vefaOnizleme,ayKaydet:ayKaydet};
 })();
 
 
