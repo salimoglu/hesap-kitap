@@ -2670,8 +2670,9 @@ async function fbYukle(){
         if(v2!=null&&typeof v2==="object"){d=v2;}
       }catch(e2){}
     }
-    var varsayilan=[{id:"u1",ad:"Üye 1",rol:"Başkan"},{id:"u2",ad:"Üye 2",rol:"Üye"},{id:"u3",ad:"Üye 3",rol:"Üye"},{id:"u4",ad:"Üye 4",rol:"Üye"}];
-    /* Internetsiz ve kopya yoksa varsayilan uyeler gercek uyelerin yerine gecmesin */
+    /* Uye listesi yok ama odeme varsa kimlikler (u1..u4) sahipsiz kalmasin */
+    var varsayilan=d.aylar?["u1","u2","u3","u4"].map(function(id,i){return {id:id,ad:"Üye "+(i+1),rol:"Üye"};}):[];
+    /* Bulut hali bilinmiyorsa varsayilan uyeler gercek uyelerin yerine gecmesin */
     _uyeler=d.uyeler||(salt||!HK_KUYRUK.okunduMu("vefa2")?[]:varsayilan);
     _aylar=ayListe(d.aylar);
     _borclar=borcDizi(d.borclar).map(borcNorm).filter(Boolean);
