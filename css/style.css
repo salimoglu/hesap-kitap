@@ -5400,7 +5400,12 @@ html.theme-light textarea { color-scheme: light; }
 }
 .vf2-salt-ekran .vf2-ode-btn { cursor: default; }
 
-/* === Mobil: asagi cekerek yenile === */
+/* === Logoya dokununca yenileme bilgisi === */
+/* Tarayicinin kendi cek-yenile hareketi listeyi kaydirirken sayfayi yenilemesin */
+html, body { overscroll-behavior-y: none; }
+button.topbar-left { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.topbar-left:active { opacity: 0.6; }
+button.topbar-left:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
 .hk-ptr {
   position: fixed;
   left: 0;
@@ -5410,8 +5415,6 @@ html.theme-light textarea { color-scheme: light; }
   display: flex;
   justify-content: center;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s ease;
 }
 .hk-ptr.hidden { display: none; }
 .hk-ptr-inner {
@@ -5427,8 +5430,7 @@ html.theme-light textarea { color-scheme: light; }
   font-size: 12px;
   font-weight: 700;
   color: var(--text-secondary);
-  transform: translateY(var(--hk-ptr-offset, -48px));
-  transition: transform 0.18s ease;
+  transform: translateY(8px);
 }
 .hk-ptr-spin {
   width: 14px;
@@ -5444,7 +5446,6 @@ html.theme-light textarea { color-scheme: light; }
   opacity: 1;
   animation: hkPtrSpin 0.65s linear infinite;
 }
-.hk-ptr.hk-ptr-ready .hk-ptr-metin { color: var(--gold); }
 @keyframes hkPtrSpin { to { transform: rotate(360deg); } }
 
 /* Acik temada bazi sert rgba'lari yumusatma */
