@@ -216,7 +216,7 @@ function ekstraSirala(bolum){
   list.sort(function(a,b){return (a.sira||0)-(b.sira||0);});
 }
 function harcanan(){return(_veri.z_top||0)+(_veri.i_top||0)+(_veri.y_top||0);}
-function butceCacheKey(){return "hk-butce-"+_yil+"_"+(_ay+1);}
+function butceCacheKey(){return hkYerelAnahtar("hk-butce-"+_yil+"_"+(_ay+1));}
 function butceYerelden(){
   sablonInit();
   try{

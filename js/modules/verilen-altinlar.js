@@ -164,7 +164,7 @@ var VerilenAltinlarModule = (function () {
 
   function yerelOku() {
     try {
-      var raw = localStorage.getItem(VA_LS_KEY);
+      var raw = localStorage.getItem(hkYerelAnahtar(VA_LS_KEY));
       if (!raw) return [];
       return listeyeCevir(JSON.parse(raw));
     } catch (e) {
@@ -174,7 +174,7 @@ var VerilenAltinlarModule = (function () {
 
   function yerelYaz() {
     try {
-      localStorage.setItem(VA_LS_KEY, JSON.stringify(_kayitlar));
+      localStorage.setItem(hkYerelAnahtar(VA_LS_KEY), JSON.stringify(_kayitlar));
     } catch (e) {
       console.warn("[VerilenAltin] yerel yazılamadı", e);
     }
