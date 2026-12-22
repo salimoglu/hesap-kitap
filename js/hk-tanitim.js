@@ -88,6 +88,7 @@ var HK_TANITIM = (function () {
         "Alacaklarım: size borclu kisiler. Borçlarım: sizin borclu oldugunuz kisiler.",
         "Kisiye dokununca kayitlari acilir. Alindi veya Odendi dugmesine basin; yanlislikla bastiysaniz Geri al deyin.",
         "Kayda dokunarak duzeltebilir veya silebilirsiniz. Odenen taksite dokunarak tarih ve not yazabilirsiniz.",
+        "Tutarin bir kismi odendiyse Kismi odeme deyin; kalan kendiliginden duser. Taksitte fazlasi sonraki taksitlere gecer.",
         "Tek odemede ileri bir tarih yazarsaniz odeme gunu sayilir.",
       ],
     },

@@ -115,6 +115,48 @@ function toplam() { return html().split("</section>")[0].match(/<span>[^<]*/g).m
   await geriAl();
   ayni("silinen geri geldi", liste("alacaklar").length, 2);
 
+  /* Kismi odeme: kalan duser, fazlasi yazilamaz, tamamlaninca kapanir, geri acilir */
+  bulut = { alacaklar: { k1: { id: "k1", tip: "pesin", kisi: "Can", tutar: 1000, tarih: gun(0) }, k2: { id: "k2", tip: "altin", kisi: "Can", altinTur: "ceyrek", altinAdet: 2, tarih: gun(0) } },
+    borclar: { k3: { id: "k3", tip: "taksit", kisi: "Banka", tutar: 300, taksitSayisi: 3, basTarih: ay(0) } } };
+  await p.AlacaklarModule.init();
+  function kay(y, id) { return bulut[y][id]; }
+  function k1Ac(ek) { return Object.assign({ is: "kismi", yan: "alacak", id: "k1" }, ek); }
+  await doldur(k1Ac(), { tutar: "300,50", tarih: gun(0) });
+  ayni("kismi duser", [toplam()[0], kay("alacaklar", "k1").kismi.length], ["699,50 TL", 1]);
+  await doldur(k1Ac(), { tutar: "700", tarih: gun(0) });
+  ayni("kalandan fazlasi olmaz", kay("alacaklar", "k1").kismi.length, 1);
+  await doldur({ is: "kayit", yan: "alacak", id: "k1" }, { kisi: "Can", tutar: "200", doviz: "TRY", tarih: gun(0) });
+  ayni("tutar odenenden az olmaz", kay("alacaklar", "k1").tutar, 1000);
+  await doldur({ is: "kayit", yan: "alacak", id: "k1" }, { kisi: "Can", tutar: "900", doviz: "TRY", tarih: gun(0) });
+  ayni("duzenleyince kismi kalir", [kay("alacaklar", "k1").tutar, toplam()[0]], [900, "599,50 TL"]);
+  await doldur(k1Ac({ oid: kay("alacaklar", "k1").kismi[0].id }), { tutar: "400", tarih: gun(-1) });
+  ayni("kismi duzenlenir", toplam()[0], "500,00 TL");
+  await doldur(k1Ac(), { tutar: "500", tarih: gun(0) });
+  ayni("tamamlaninca kapanir", toplam()[0], "3,5 gr altın");
+  await p.AlacaklarModule.init();
+  await tikla({ is: "tik", yan: "alacak", id: "k1" });
+  ayni("geri acilir", toplam()[0], "500,00 TL");
+  await geriAl();
+  ayni("geri acma geri alinir", toplam()[0], "3,5 gr altın");
+  await doldur({ is: "kismi", yan: "alacak", id: "k2" }, { tutar: "1", tarih: gun(0) });
+  ayni("altin adetle duser", toplam()[0], "1,75 gr altın");
+
+  await doldur({ is: "kismi", yan: "borc", id: "k3" }, { tutar: "150", tarih: gun(0) });
+  function plan() { return p.AlacaklarModule.acikBorclar()[0].plan.map(function (t) { return [t.tutar, t.odendi]; }); }
+  ayni("fazlasi sonraki taksite", plan(), [[100, true], [50, false], [100, false]]);
+  await geriAl();
+  ayni("ikisi birden geri alinir", plan(), [[100, false], [100, false], [100, false]]);
+  await doldur({ is: "kismi", yan: "borc", id: "k3" }, { tutar: "40", tarih: gun(0) });
+  await doldur({ is: "kayit", yan: "borc", id: "k3" }, { kisi: "Banka", tutar: "300", doviz: "TRY", sayi: "10", ay: ay(0) });
+  ayni("taksit sayisi artinca odeme kaybolmaz", plan().slice(0, 3), [[30, true], [20, false], [30, false]]);
+  await doldur({ is: "kayit", yan: "borc", id: "k3" }, { kisi: "Banka", tutar: "300", doviz: "TRY", sayi: "3", ay: ay(0) });
+  ayni("taksit sayisi azalinca odeme kaybolmaz", plan(), [[60, false], [100, false], [100, false]]);
+  await tikla({ is: "taksit", yan: "borc", id: "k3", no: "0" });
+  ayni("kalani odendi", toplam().pop(), "200,00 TL");
+  bulut.alacaklar.v = { id: "v", tip: "pesin", kisi: "Veli", tutar: 5, tarih: gun(0) };
+  bulut.borclar.m = { id: "m", tip: "pesin", kisi: "Mobilya", tutar: 5, tarih: gun(0) };
+  await p.AlacaklarModule.init();
+
   /* Arama yalniz listeyi yeniler */
   ogeler["alacaklar-container"].olay.input({ target: { id: "al-ara", value: "VELİ" } });
   var l = ogeler["al-liste"].innerHTML;
