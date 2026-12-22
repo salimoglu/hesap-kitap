@@ -64,6 +64,7 @@ var _ekstra={gelir:[],zorunlu:[],istege:[],yatirim:[]};
 var _sira={gelir:[],zorunlu:[],istege:[],yatirim:[]};
 var _btSatirBolum=null,_btSatirKaydediliyor=false,_butceSablonKirli=false,_btKokBagli=false,_btModalBagli=false;
 var _butceVeriKirli=false,_butceYukleSeq=0;
+var _esle={},_esleModalSatir=null,_gercek=null,_gkIslem=[],_gkKat=[],_gkUid="",_gkZaman=null;
 var YAPI=[
   {b:"gelir",t:"GELİR",s:[
     {id:"maas",l:"MAAŞ"},{id:"ek_gelir",l:"EK GELİR"},{id:"diger_gelir",l:"DİĞER GELİR"},
@@ -227,12 +228,13 @@ function butceYerelden(){
     if(c.gizli)_gizli=c.gizli;
     if(c.ekstra)_ekstra=c.ekstra;
     if(c.sira)_sira=c.sira;
+    if(c.esle)_esle=esleListe(c.esle);
     sablonInit();
   }catch(e){}
 }
 function butceCacheYaz(){
   try{
-    localStorage.setItem(butceCacheKey(),JSON.stringify({veri:_veri,gizli:_gizli,ekstra:_ekstra,sira:_sira}));
+    localStorage.setItem(butceCacheKey(),JSON.stringify({veri:_veri,gizli:_gizli,ekstra:_ekstra,sira:_sira,esle:_esle}));
   }catch(e){}
 }
 async function bsablonYukle(){
@@ -368,9 +370,134 @@ function butceRaporSatirlari(){
     }
   });
   list.push({tip:"bolum",bolum:"SONUÇ",kategori:"SONUÇ",tutar:null,pay:null});
-  list.push({tip:"harcanan",bolum:"SONUÇ",kategori:"TOPLAM HARCANAN",tutar:hr,pay:g?hr/g:0});
-  list.push({tip:kalan>=0?"kalan":"kalan-neg",bolum:"SONUÇ",kategori:"KALAN",tutar:kalan,pay:g?kalan/g:0});
+  list.push({tip:"harcanan",bolum:"SONUÇ",kategori:"PLANLANAN GİDER",tutar:hr,pay:g?hr/g:0});
+  list.push({tip:kalan>=0?"kalan":"kalan-neg",bolum:"SONUÇ",kategori:"PLANA GÖRE KALAN",tutar:kalan,pay:g?kalan/g:0});
   return {satirlar:list,gelir:g,harcanan:hr,kalan:kalan};
+}
+/* —— Gerceklesen: islemlerden hesaplanir, buluta yazilmaz; yalniz kategori eslestirmesi (butce_esle) saklanir —— */
+function gkSatirlar(){
+  var l=[];
+  bolumKeys().forEach(function(b){
+    bolumSatirIds(b).forEach(function(id){
+      var m=satirMeta(b,id);
+      if(m&&!satirGizliMi(b,id))l.push({id:id,label:m.label,bolum:b,ozel:m.ozel});
+    });
+  });
+  return l;
+}
+function gkHesapla(){
+  _gercek=HK_BUTCE.dagit(_gkIslem,_gkKat,_esle,gkSatirlar(),_yil+"-"+String(_ay+1).padStart(2,"0"));
+}
+async function gkOku(){
+  var uid=hkYerelUid();
+  try{
+    var p=await Promise.all([IslemlerDB.getAll(),KategorilerDB.getAll()]);
+    if(hkYerelUid()!==uid)return;
+    _gkIslem=p[0];_gkKat=p[1];_gkUid=uid;
+  }catch(e){return;}
+  gkYenile();
+}
+/** Yazilmakta olan tutar kutulari bozulmasin diye tablo yeniden cizilmez. */
+function gkYenile(){
+  gkHesapla();gkCiz();
+  if(_esleModalSatir!==null)esleCiz();
+}
+function gkOkuErtele(){clearTimeout(_gkZaman);_gkZaman=setTimeout(gkOku,150);}
+function gkMetin(bolum,plan,ger){
+  var gelir=bolum==="gelir",ad=gelir?"Gelen":(bolum==="yatirim"?"Ayrılan":"Harcanan");
+  var fark=Math.round((plan-ger)*100)/100,sag="",durum="";
+  if(!plan)sag="plan yok";
+  else if(fark>0)sag="Kalan "+bpara(fark);
+  else if(fark===0)sag="Tamam";
+  else{sag=bpara(-fark)+(bolum==="gelir"||bolum==="yatirim"?" fazla":" aşıldı");durum=bolum==="gelir"||bolum==="yatirim"?"":" bt-gk-asim";}
+  var oran=plan?Math.min(100,ger/plan*100):0;
+  return '<span class="bt-gk-yazi"><span>'+ad+' <b>'+bpara(ger)+'</b></span><span class="bt-gk-sag'+durum+'">'+sag+'</span></span>'+
+    (plan?'<span class="bt-gk-cubuk"><span class="'+(durum?"bt-gk-dolu-asim":"bt-gk-dolu")+'" style="width:'+oran.toFixed(1)+'%"></span></span>':'');
+}
+function gkSatirHtml(bolum,id){
+  return '<tr class="bt-gk-row hidden" data-gk="'+hkEsc(id)+'" data-bolum="'+bolum+'"><td colspan="5"><button type="button" class="bt-gk-btn" title="Hangi kategoriler sayıldı?"></button></td></tr>';
+}
+function gkCiz(){
+  if(!_gercek)return;
+  document.querySelectorAll("#butce-container .bt-gk-row").forEach(function(tr){
+    var id=tr.dataset.gk,b=tr.dataset.bolum,plan=_veri[id]||0,ger=_gercek.satir[id]||0;
+    tr.classList.toggle("hidden",!plan&&!ger);
+    tr.querySelector("button").innerHTML=gkMetin(b,plan,ger);
+  });
+  var plan=harcanan(),kalan=Math.round((plan-_gercek.gider)*100)/100;
+  function yaz(id,v){var e=$(id);if(e)e.textContent=bpara(v);}
+  yaz("bt-gk-gelir",_gercek.gelir);yaz("bt-gk-gider",_gercek.gider);yaz("bt-gk-net",_gercek.gelir-_gercek.gider);
+  yaz("bt-head-gercek",_gercek.gider);yaz("bt-head-kalan",kalan);
+  var k=$("bt-head-kalan");if(k)k.className="ozet-val "+(kalan>=0?"net":"gider");
+  var d=$("bt-gk-disi");if(d){d.classList.toggle("hidden",!_gercek.disi);yaz("bt-gk-disi-tutar",_gercek.disi);}
+}
+function esleListe(v){
+  var o={};
+  Object.keys(v||{}).forEach(function(k){var x=v[k];if(x&&x.id!=null&&x.satir)o[x.id]={id:x.id,satir:String(x.satir)};});
+  return o;
+}
+async function esleYukle(){
+  if(!window._fbDb)return;
+  try{_esle=esleListe(await fbRtdbOku("butce_esle"));butceCacheYaz();}catch(e){}
+}
+/** satirId "": butun kategoriler */
+function esleAc(satirId){
+  _esleModalSatir=satirId||"";
+  esleCiz();
+  $("modal-bt-esle").classList.remove("hidden");
+}
+function esleKapat(){_esleModalSatir=null;$("modal-bt-esle").classList.add("hidden");}
+function esleCiz(){
+  if(!_gercek)gkHesapla();
+  var satirlar=gkSatirlar(),secili=satirlar.find(function(s){return s.id===_esleModalSatir;});
+  if(!secili)_esleModalSatir="";
+  $("bt-esle-baslik").textContent=secili?secili.label:"Kategori eşleştirme";
+  $("bt-esle-tumu").classList.toggle("hidden",!secili);
+  function ad(id){var s=satirlar.find(function(x){return x.id===id;});return s?s.label:"yok";}
+  var h="",grup=null;
+  _gercek.kategoriler.filter(function(k){
+    if(k.id===null&&!k.tutar)return false;
+    return !secili||k.satir===secili.id;
+  }).sort(function(a,b){
+    return (a.tip===b.tip?0:a.tip==="gelir"?1:-1)||a.grup.localeCompare(b.grup,"tr")||a.ad.localeCompare(b.ad,"tr");
+  }).forEach(function(k){
+    var g=k.tip+k.grup;
+    if(g!==grup){h+='<div class="bt-esle-grup">'+hkEsc(k.grup||"DİĞER")+'</div>';grup=g;}
+    h+='<div class="bt-esle-satir"><span class="bt-esle-ad">'+hkEsc(k.ad)+(k.tutar?'<b>'+bpara(k.tutar)+'</b>':'')+'</span>';
+    if(k.id===null)h+='<span class="bt-esle-sabit">silinmiş kategori</span>';
+    else{
+      h+='<select class="field-input" data-kat="'+hkEsc(k.id)+'" aria-label="'+hkEsc(k.ad)+' hangi satıra sayılsın">';
+      h+='<option value="">Otomatik ('+hkEsc(ad(k.otoSatir))+')</option>';
+      bolumKeys().forEach(function(b){
+        if((b==="gelir")!==(k.tip==="gelir"))return;
+        h+='<optgroup label="'+hkEsc(bolumBaslik(b))+'">';
+        satirlar.forEach(function(s){if(s.bolum===b)h+='<option value="'+hkEsc(s.id)+'"'+(k.sec===s.id?" selected":"")+'>'+hkEsc(s.label)+'</option>';});
+        h+='</optgroup>';
+      });
+      h+='<option value="'+HK_BUTCE.SAYMA+'"'+(k.sec===HK_BUTCE.SAYMA?" selected":"")+'>Satırlara sayma</option></select>';
+    }
+    h+='</div>';
+  });
+  $("bt-esle-liste").innerHTML=h||'<p class="bt-satir-modal-hint">Bu satıra sayılan kategori yok.</p>';
+}
+function esleDegisti(sel){
+  var id=sel.dataset.kat;
+  if(sel.value)_esle[id]={id:id,satir:sel.value};
+  else delete _esle[id];
+  butceCacheYaz();
+  if(window._fbDb)Promise.resolve(fbRtdbRef("butce_esle").set(_esle)).catch(function(){});
+  /* Satir penceresinde kategori hemen kaybolmasin: liste yeniden cizilmez */
+  gkHesapla();gkCiz();
+}
+function gkBagla(){
+  var m=$("modal-bt-esle");
+  $("bt-esle-kapat").addEventListener("click",esleKapat);
+  $("bt-esle-tamam").addEventListener("click",esleKapat);
+  $("bt-esle-tumu").addEventListener("click",function(){_esleModalSatir="";esleCiz();$("bt-esle-liste").scrollTop=0;});
+  m.addEventListener("click",function(e){if(e.target===m)esleKapat();});
+  $("bt-esle-liste").addEventListener("change",function(e){if(e.target.dataset.kat)esleDegisti(e.target);});
+  window.addEventListener("hk-islemler-degisti",gkOkuErtele);
+  window.addEventListener("hk-kategoriler-degisti",gkOkuErtele);
 }
 function butceExcelStilleri(){
   return {
@@ -514,12 +641,12 @@ function butceExcelDosyasi(ek){
     {c:2,t:"n",s:S.ozetP,v:rapor.gelir?1:0}
   ]);
   addRow(16,[
-    {c:0,t:"s",s:S.ozetL,v:"HARCANAN"},
+    {c:0,t:"s",s:S.ozetL,v:"PLANLANAN GİDER"},
     {c:1,t:"n",s:S.ozetN,v:rapor.harcanan,digits:2},
     {c:2,t:"n",s:S.ozetP,v:rapor.gelir?rapor.harcanan/rapor.gelir:0}
   ]);
   addRow(16,[
-    {c:0,t:"s",s:S.ozetL,v:"KALAN"},
+    {c:0,t:"s",s:S.ozetL,v:"PLANA GÖRE KALAN"},
     {c:1,t:"n",s:rapor.kalan>=0?S.ozetPos:S.ozetNeg,v:rapor.kalan,digits:2},
     {c:2,t:"n",s:S.ozetP,v:rapor.gelir?rapor.kalan/rapor.gelir:0}
   ]);
@@ -527,7 +654,7 @@ function butceExcelDosyasi(ek){
 
   var headRow=addRow(18,[
     {c:0,t:"s",s:S.head,v:"KATEGORİ"},
-    {c:1,t:"s",s:S.head,v:"TUTAR"},
+    {c:1,t:"s",s:S.head,v:"PLAN"},
     {c:2,t:"s",s:S.head,v:"PAY"}
   ]);
 
@@ -661,19 +788,19 @@ function brender(){
     '<button type="button" class="butce-rapor-btn" id="b-excel" title="Profesyonel Excel tablosu indir">&#8595; Excel</button>'+
     '</div></div>'+
     '<div class="ozet-bar butce-ust-ozet">'+
-    '<div class="ozet-item"><span class="ozet-label">Gelir</span><span class="ozet-val gelir" id="bt-head-gelir">'+bpara(g)+'</span></div>'+
+    '<div class="ozet-item"><span class="ozet-label">Planlanan</span><span class="ozet-val" id="bt-head-plan">'+bpara(hr)+'</span></div>'+
     '<div class="ozet-sep"></div>'+
-    '<div class="ozet-item"><span class="ozet-label">Harcanan</span><span class="ozet-val gider" id="bt-head-harcanan">'+bpara(hr)+'</span></div>'+
+    '<div class="ozet-item"><span class="ozet-label">Harcanan</span><span class="ozet-val gider" id="bt-head-gercek">'+bpara(0)+'</span></div>'+
     '<div class="ozet-sep"></div>'+
-    '<div class="ozet-item"><span class="ozet-label">Kalan</span><span class="ozet-val net" id="bt-head-kalan">'+bpara(kalan)+'</span></div>'+
+    '<div class="ozet-item"><span class="ozet-label">Kalan</span><span class="ozet-val net" id="bt-head-kalan">'+bpara(hr)+'</span></div>'+
     '</div>';
-  var h='<div class="butce-tablo-wrap"><table class="butce-tablo"><thead><tr><th></th><th class="bt-col-label">KATEGORİ</th><th class="bt-col-tutar">TUTAR</th><th class="bt-col-pct">%</th><th></th></tr></thead><tbody>';
+  var h='<div class="butce-tablo-wrap"><table class="butce-tablo"><thead><tr><th></th><th class="bt-col-label">KATEGORİ</th><th class="bt-col-tutar">PLAN</th><th class="bt-col-pct">%</th><th></th></tr></thead><tbody>';
   YAPI.forEach(function(bolum){
     var bKey=bolum.b;
     h+='<tr class="bt-bolum-baslik"><td colspan="5">'+bolum.t+'</td></tr>';
     var siraList=bolumSiraList(bKey);
     siraList.forEach(function(id){
-      h+=bolumSatirHtml(bKey,id,g);
+      h+=bolumSatirHtml(bKey,id,g)+gkSatirHtml(bKey,id);
     });
     bolumHesapSatirlari(bKey).forEach(function(s){
       var hv=_veri[s.id]||0;
@@ -684,15 +811,22 @@ function brender(){
     if(top){var tv=_veri[top.id]||0;h+='<tr class="bt-toplam-row"><td></td><td class="bt-col-label">'+top.l+'</td><td class="bt-col-tutar" data-hesap="'+top.id+'">'+bpara(tv)+'</td><td class="bt-col-pct" data-pct="'+top.id+'">'+bpct(tv,g)+'</td><td></td></tr>';}
   });
   h+='<tr class="bt-bolum-baslik"><td colspan="5">SONUÇ</td></tr>';
-  h+='<tr class="bt-hesap-row"><td></td><td class="bt-col-label">TOPLAM HARCANAN</td><td class="bt-col-tutar" id="bt-harcanan">'+bpara(hr)+'</td><td class="bt-col-pct" id="bt-harcanan-pct">'+bpct(hr,g)+'</td><td></td></tr>';
-  h+='<tr class="'+(kalan>=0?"bt-kalan-row":"bt-kalan-negatif-row")+'"><td></td><td class="bt-col-label">KALAN</td><td class="bt-col-tutar" id="bt-kalan">'+bpara(kalan)+'</td><td class="bt-col-pct" id="bt-kalan-pct">'+bpct(kalan,g)+'</td><td></td></tr>';
+  h+='<tr class="bt-hesap-row"><td></td><td class="bt-col-label">PLANLANAN GİDER</td><td class="bt-col-tutar" id="bt-harcanan">'+bpara(hr)+'</td><td class="bt-col-pct" id="bt-harcanan-pct">'+bpct(hr,g)+'</td><td></td></tr>';
+  h+='<tr class="'+(kalan>=0?"bt-kalan-row":"bt-kalan-negatif-row")+'"><td></td><td class="bt-col-label">PLANA GÖRE KALAN</td><td class="bt-col-tutar" id="bt-kalan">'+bpara(kalan)+'</td><td class="bt-col-pct" id="bt-kalan-pct">'+bpct(kalan,g)+'</td><td></td></tr>';
+  h+='<tr class="bt-bolum-baslik"><td colspan="5">GERÇEKLEŞEN</td></tr>';
+  [["GELEN","bt-gk-gelir"],["HARCANAN","bt-gk-gider"],["GERÇEK KALAN","bt-gk-net"]].forEach(function(x){
+    h+='<tr class="bt-hesap-row"><td></td><td class="bt-col-label">'+x[0]+'</td><td class="bt-col-tutar" id="'+x[1]+'"></td><td></td><td></td></tr>';
+  });
+  h+='<tr class="bt-hesap-row hidden" id="bt-gk-disi"><td></td><td class="bt-col-label">SATIRLARA SAYILMAYAN</td><td class="bt-col-tutar" id="bt-gk-disi-tutar"></td><td></td><td></td></tr>';
+  h+='<tr class="bt-ekle-row"><td colspan="5"><button type="button" class="bt-ekle-btn bt-esle-ac">Kategori eşleştirme</button></td></tr>';
   h+='</tbody></table></div>';
   var headEl=$("butce-panel-head");
   if(headEl){headEl.innerHTML=hHead;c.innerHTML=h;}
   else{c.innerHTML=hHead+h;}
+  gkHesapla();gkCiz();
   bbagla();
 }
-function bguncelle(){hesapla();var g=gelirTaban(),hr=harcanan(),kalan=g-hr;document.querySelectorAll("[data-hesap]").forEach(function(el){el.textContent=bpara(_veri[el.dataset.hesap]||0);});document.querySelectorAll("[data-pct]").forEach(function(el){el.textContent=bpct(_veri[el.dataset.pct]||0,g);});var hEl=$("bt-harcanan");if(hEl)hEl.textContent=bpara(hr);var hPct=$("bt-harcanan-pct");if(hPct)hPct.textContent=bpct(hr,g);var kEl=$("bt-kalan");if(kEl)kEl.textContent=bpara(kalan);var kPct=$("bt-kalan-pct");if(kPct)kPct.textContent=bpct(kalan,g);var hg=$("bt-head-gelir");if(hg)hg.textContent=bpara(g);var hh=$("bt-head-harcanan");if(hh)hh.textContent=bpara(hr);var hk=$("bt-head-kalan");if(hk){hk.textContent=bpara(kalan);hk.className="ozet-val "+(kalan>=0?"net":"gider");}}
+function bguncelle(){hesapla();var g=gelirTaban(),hr=harcanan(),kalan=g-hr;document.querySelectorAll("[data-hesap]").forEach(function(el){el.textContent=bpara(_veri[el.dataset.hesap]||0);});document.querySelectorAll("[data-pct]").forEach(function(el){el.textContent=bpct(_veri[el.dataset.pct]||0,g);});var hEl=$("bt-harcanan");if(hEl)hEl.textContent=bpara(hr);var hPct=$("bt-harcanan-pct");if(hPct)hPct.textContent=bpct(hr,g);var kEl=$("bt-kalan");if(kEl)kEl.textContent=bpara(kalan);var kPct=$("bt-kalan-pct");if(kPct)kPct.textContent=bpct(kalan,g);var hp=$("bt-head-plan");if(hp)hp.textContent=bpara(hr);gkCiz();}
 function bayDegistir(dir){
   hkGeriAlKapat(); /* silinen satirin tutari o aya aitti */
   if(dir<0){_ay--;if(_ay<0){_ay=11;_yil--;}}
@@ -775,9 +909,13 @@ function bbaglaKok(){
   if(_btKokBagli)return;
   _btKokBagli=true;
   btModalBagla();
+  gkBagla();
   var root=$("butce-container");
   if(root){
     root.addEventListener("click",function(e){
+      var gk=e.target.closest(".bt-gk-btn");
+      if(gk){e.preventDefault();esleAc(gk.closest("tr").dataset.gk);return;}
+      if(e.target.closest(".bt-esle-ac")){e.preventDefault();esleAc("");return;}
       var ekle=e.target.closest(".bt-ekle-btn");
       if(ekle&&root.contains(ekle)){e.preventDefault();btSatirModalAc(ekle.dataset.bolum);return;}
       var sil=e.target.closest(".bt-sil-btn");
@@ -817,12 +955,17 @@ function bbagla(){
   bbaglaKok();
   bolumKeys().forEach(bbaglaSatirTasima);
 }
-function bgoster(){bbaglaKok();butceYerelden();brender();}
+function bgoster(){
+  bbaglaKok();
+  if(_gkUid!==hkYerelUid()){_gkIslem=[];_gkKat=[];_esle={};}
+  butceYerelden();brender();gkOku();
+}
 async function byukleVeCiz(){
   if(typeof window._fbDb!=="undefined"&&window._fbDb){
-    try{await Promise.all([bsablonYukle(),byukle()]);}catch(e){}
+    try{await Promise.all([bsablonYukle(),byukle(),esleYukle()]);}catch(e){}
   }
   brender();
+  gkOku();
 }
 async function binit(){bgoster();await byukleVeCiz();}
 return{init:binit,goster:bgoster,yukle:byukleVeCiz,excelIndir:butceExcelIndir};
