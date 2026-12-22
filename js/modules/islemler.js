@@ -14,6 +14,7 @@ const IslemlerModule = (() => {
   let _iozYilSeciliKatIslem={tip:null,kat:null};
   let _iozGunlukTarih=null;
   let _iozYillikYil=null;
+  let _arama=[],_aramaZaman=null;
   let _ozetCache=null,_bakMap={},_gorunumKatCache={},_listRenderToken=0;
   const $=id=>document.getElementById(id);
 
@@ -312,6 +313,7 @@ const IslemlerModule = (() => {
     if(_iozSeciliKatIslem.tip&&_iozSeciliKatIslem.kat){
       _listeKatFiltre={tip:_iozSeciliKatIslem.tip,kat:_iozSeciliKatIslem.kat};
       filterAySenkron(ozetAySecimi());
+      aramaKapat();
     }else{
       _listeKatFiltre=null;
     }
@@ -976,6 +978,68 @@ const IslemlerModule = (() => {
     return sadeAd?sadeAd.grup:"";
   }
 
+  /** Aranan sozcukler: Turkce harf ve buyuk/kucuk farki yok sayilir. */
+  function aramaSozcukleri(metin){return hkFoldTr(metin).split(" ").filter(Boolean);}
+
+  /** Her sozcuk kategori/aciklamada gecmeli ya da tutarin/tarihin basiyla eslesmeli. */
+  function aramaUyar(islem,sozcukler){
+    if(!sozcukler.length)return true;
+    var metin=hkFoldTr(gorunumKategori(islem.kategori)+" "+(islem.aciklama||""));
+    var tutar=para(islem.tutar),tarih=tarihSaat(islem.tarih);
+    return sozcukler.every(function(s){
+      if(metin.indexOf(s)>=0)return true;
+      if(!/^\d[\d.,]*$/.test(s))return false;
+      return tutar.indexOf(s)===0||tutar.replace(/\./g,"").indexOf(s)===0||
+        (s.indexOf(".")>0&&(tarih.indexOf(s)===0||tarih.slice(3).indexOf(s)===0));
+    });
+  }
+
+  function aramaUygula(){
+    clearTimeout(_aramaZaman);
+    _arama=aramaSozcukleri($("islem-ara").value);
+    renderList();
+    /* En yeni kayit listenin altinda */
+    var l=$("islem-list");if(l)l.scrollTop=l.scrollHeight;
+  }
+
+  function aramaKapat(){
+    var kutu=$("islem-ara-kutu");
+    if(!kutu||kutu.classList.contains("hidden"))return;
+    kutu.classList.add("hidden");
+    $("islem-ara-ac").setAttribute("aria-expanded","false");
+    $("islem-ara").value="";
+    aramaUygula();
+  }
+
+  function aramaBagla(){
+    var ac=$("islem-ara-ac"),inp=$("islem-ara");
+    if(!ac||ac._bound)return;
+    ac._bound=true;
+    ac.addEventListener("click",function(){
+      if(!$("islem-ara-kutu").classList.contains("hidden")){aramaKapat();return;}
+      $("islem-ara-kutu").classList.remove("hidden");
+      ac.setAttribute("aria-expanded","true");
+      inp.focus();
+    });
+    $("islem-ara-kapat").addEventListener("click",aramaKapat);
+    inp.addEventListener("input",function(){clearTimeout(_aramaZaman);_aramaZaman=setTimeout(aramaUygula,150);});
+    inp.addEventListener("keydown",function(e){
+      if(e.key==="Escape")aramaKapat();
+      else if(e.key==="Enter"){aramaUygula();inp.blur();}
+    });
+    $("islem-list").addEventListener("click",function(e){
+      if(!e.target.closest("#islem-ara-tumu"))return;
+      $("filter-type").value=$("filter-ay").value=$("filter-grup").value="hepsi";
+      listeKatFiltreTemizle(false);
+      renderKategoriOzeti();
+      aramaUygula();
+    });
+  }
+
+  function filtreAcikMi(){
+    return !!_listeKatFiltre||["filter-type","filter-ay","filter-grup"].some(function(id){return $(id).value!=="hepsi";});
+  }
+
   function filtreliIslemler(){
     const tip=$("filter-type").value,ay=$("filter-ay").value,grup=$("filter-grup").value;
     return _islemler.filter(i=>{
@@ -991,7 +1055,7 @@ const IslemlerModule = (() => {
         if(i.tip!==_listeKatFiltre.tip)return false;
         if(gorunumKategori(i.kategori)!==_listeKatFiltre.kat)return false;
       }
-      return true;
+      return aramaUyar(i,_arama);
     });
   }
 
@@ -1008,6 +1072,8 @@ const IslemlerModule = (() => {
   }
 
   function bosListeHtml(){
+    if(_arama.length)return '<div class="empty-state"><span class="empty-icon">&#128269;</span><p>Sonuç bulunamadı</p>'+
+      (filtreAcikMi()?'<button type="button" class="btn-secondary" id="islem-ara-tumu">Bütün işlemlerde ara</button>':'<span>Başka bir sözcük deneyin</span>')+'</div>';
     return '<div class="empty-state" id="empty-state"><span class="empty-icon">&#128221;</span><p>Henüz işlem yok</p><span>Aşağıdan hızlı giriş yapın</span></div>';
   }
 
@@ -1015,6 +1081,8 @@ const IslemlerModule = (() => {
     const liste=$("islem-list");
     if(!liste)return;
     const items=filtreliIslemler();
+    renderSummary();
+    var sayi=$("islem-ara-sayi");if(sayi)sayi.textContent=_arama.length?items.length+" sonuç":"";
     if(!items.length){
       liste.innerHTML=bosListeHtml();
       return;
@@ -1349,6 +1417,7 @@ const IslemlerModule = (() => {
     if(!_seciliKat.value){openHgKatSec();return;}
     const _tarihVal=$("hg-tarih");const _yi={tip,kategori:gorunumKategori(_seciliKat.value),tutar,aciklama,tarih:(_tarihVal&&_tarihVal.value)?_tarihVal.value:bugun()};
     await IslemlerDB.add(_yi);
+    aramaKapat(); /* yeni kayit aramanin disinda kalip gorunmez olmasin */
     $("hg-aciklama").value="";$("hg-tutar").value="";
     await yukle({altaKaydir:true});
     hgOdakTutar();
@@ -1529,6 +1598,7 @@ const IslemlerModule = (() => {
         else if(btn.classList.contains("sil"))silModalAc(id);
       });
     }
+    aramaBagla();
     $("btn-yeni-kat-bar").addEventListener("click",katYonetimAc);
     $("kat-close").addEventListener("click",katYonetimKapat);
     $("modal-kategori").addEventListener("click",e=>{

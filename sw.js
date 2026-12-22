@@ -1,14 +1,14 @@
 // sw.js — once internet; internet yoksa veya 3 sn icinde cevap gelmezse onbellek
-const CACHE = "hesap-kitap-v300";
+const CACHE = "hesap-kitap-v301";
 const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
   BASE + "/index.html",
-  BASE + "/css/style.css?v=20261222yedek",
+  BASE + "/css/style.css?v=20261222arama",
   BASE + "/js/vendor/firebase-app-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-database-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-auth-compat-10.14.1.js",
-  BASE + "/js/hk-version.js?v=2.3",
+  BASE + "/js/hk-version.js?v=2.4",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-foto.js?v=20261222foto",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
@@ -20,7 +20,7 @@ const ASSETS = [
   BASE + "/js/firebase.js?v=20261222yedek",
   BASE + "/js/db.js?v=20261222gerial",
   BASE + "/js/hk-gerial.js?v=20261222gerial",
-  BASE + "/js/modules/islemler.js?v=20261222gerial",
+  BASE + "/js/modules/islemler.js?v=20261222arama",
   BASE + "/js/modules/birikim.js?v=20261222gerial",
   BASE + "/js/modules/verilen-altinlar.js?v=20261222gerial",
   BASE + "/js/modules/yukle.js?v=20261222gerial",

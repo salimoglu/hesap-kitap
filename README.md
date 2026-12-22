@@ -8,7 +8,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 
 | Sekme | Ne yapar | Dosya |
 |---|---|---|
-| İşlemler | Gelir/gider kaydı; günlük, aylık, yıllık özet | `js/modules/islemler.js` |
+| İşlemler | Gelir/gider kaydı, arama; günlük, aylık, yıllık özet | `js/modules/islemler.js` |
 | Bütçe (İşlemler içinde) | Aylık plan ve Excel raporu | `js/modules/yukle.js` |
 | Birikim | Birikim toplamları, BES hatırlatması, dönüştürme | `js/modules/birikim.js` |
 | Arabam | Araç bilgileri, bakım, sigorta, giderler | `js/modules/arabam.js` |

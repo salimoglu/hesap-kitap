@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="dns-prefetch" href="https://hesap-kitap-234d1.firebaseapp.com" />
-  <link rel="stylesheet" href="css/style.css?v=20261222yedek" />
+  <link rel="stylesheet" href="css/style.css?v=20261222arama" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" /></noscript>
   <style>
@@ -255,7 +255,13 @@
                   <select id="filter-ay" class="filter-select ay-nav-select" title="Ay se&#231;"><option value="hepsi">T&#252;m Aylar</option></select>
                   <button class="ay-nav-btn" id="ay-nav-next" type="button" title="Sonraki ay">&#9654;</button>
                 </div>
+                <button class="btn-islem-ara" id="islem-ara-ac" type="button" title="Ara" aria-label="&#304;&#351;lemlerde ara" aria-expanded="false" aria-controls="islem-ara-kutu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></button>
                 <button class="btn-yeni-kat-bar" id="btn-yeni-kat-bar" type="button" title="Kategoriler">&#9776; Kategoriler</button>
+              </div>
+              <div class="islem-ara-kutu hidden" id="islem-ara-kutu">
+                <input type="text" id="islem-ara" class="islem-ara-inp" placeholder="A&#231;&#305;klama, kategori, tutar veya tarih" aria-label="&#304;&#351;lemlerde ara" maxlength="60" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+                <span class="islem-ara-sayi" id="islem-ara-sayi" role="status"></span>
+                <button type="button" class="islem-ara-kapat" id="islem-ara-kapat" title="Aramay&#305; kapat" aria-label="Aramay&#305; kapat">&#10005;</button>
               </div>
               <div id="filtre-kat-chip" class="filtre-kat-chip hidden" aria-live="polite"></div>
               <div class="islem-scroll" id="islem-list">
@@ -571,7 +577,7 @@
   <script defer src="js/vendor/firebase-app-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-database-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-auth-compat-10.14.1.js"></script>
-  <script defer src="js/hk-version.js?v=2.3"></script>
+  <script defer src="js/hk-version.js?v=2.4"></script>
   <script defer src="js/hk-xlsx.js?v=20261020vefaexcel"></script>
   <script defer src="js/hk-foto.js?v=20261222foto"></script>
   <script defer src="js/hk-erisim.js?v=20261115duzelt"></script>
@@ -581,7 +587,7 @@
   <script defer src="js/firebase.js?v=20261222yedek"></script>
   <script defer src="js/db.js?v=20261222gerial"></script>
   <script defer src="js/hk-gerial.js?v=20261222gerial"></script>
-  <script defer src="js/modules/islemler.js?v=20261222gerial"></script>
+  <script defer src="js/modules/islemler.js?v=20261222arama"></script>
   <script defer src="js/modules/yukle.js?v=20261222gerial"></script>
   <script defer src="js/modules/alacaklar.js?v=20261222gerial"></script>
   <script defer src="js/modules/urun.js?v=20261222gerial"></script>
