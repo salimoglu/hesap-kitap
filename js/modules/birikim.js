@@ -1043,7 +1043,13 @@ var BirikimModule = (function() {
         var kalemAd=decodeURIComponent(btn.dataset.kalem);
         var id=btn.dataset.id;
         if(_manuelIslemler[kalemAd]){
+          var sira=_manuelIslemler[kalemAd].findIndex(function(i){return i.id===id;}),silinen=_manuelIslemler[kalemAd][sira];
           _manuelIslemler[kalemAd]=_manuelIslemler[kalemAd].filter(function(i){return i.id!==id;});
+          if(silinen)hkGeriAlGoster("Kay\u0131t silindi",async function(){
+            if(!_manuelIslemler[kalemAd])_manuelIslemler[kalemAd]=[];
+            hkGeriKoy(_manuelIslemler[kalemAd],silinen,sira);
+            await fbKaydet();render();
+          });
           if(_manuelIslemler[kalemAd].length===0) delete _manuelIslemler[kalemAd];
         }
         await fbKaydet();render();
@@ -1148,7 +1154,14 @@ var BirikimModule = (function() {
   async function besSil(){
     if (!_aktifBesId) return;
     if (!confirm("Bu BES kayd\u0131n\u0131 silmek istiyor musunuz?")) return;
+    var sira = _besKayitlar.findIndex(function(k){ return k.id === _aktifBesId; });
+    var silinen = _besKayitlar[sira];
     _besKayitlar = _besKayitlar.filter(function(k){ return k.id !== _aktifBesId; });
+    if (silinen) hkGeriAlGoster("BES kayd\u0131 silindi", async function(){
+      hkGeriKoy(_besKayitlar, silinen, sira);
+      await fbBesKaydet();
+      render();
+    });
     await fbBesKaydet();
     besModalKapat();
     render();
@@ -1399,6 +1412,12 @@ var BirikimModule = (function() {
     if(!d) return;
     if(!confirm(d.hedef+" d\u00f6n\u00fc\u015f\u00fcm\u00fc geri al\u0131ns\u0131n m\u0131? Bozulan birikimler eski bakiyesine d\u00f6ner, eklenen tutarlar da silinir.")) return;
     _donusumler=_donusumler.filter(function(x){return x.id!==id;});
+    hkGeriAlGoster("D\u00f6n\u00fc\u015f\u00fcm kald\u0131r\u0131ld\u0131",async function(){
+      hkGeriKoy(_donusumler,d,-1);
+      _donusumler=donusumNormalize(_donusumler);
+      await fbDonusumKaydet();
+      render();
+    });
     await fbDonusumKaydet();
     render();
   }

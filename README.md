@@ -23,7 +23,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 
 \* Yalnızca yöneticiye açık. Vefa, seçilen e-postalara salt okunur paylaşılabilir. Yetkiler `js/hk-erisim.js` içindedir.
 
-Ayarlar menüsündeki **Yedekleme** bütün kayıtları tek dosyaya indirir ve geri yükler. Silinen işlem birkaç saniye içinde **Geri al** ile döner.
+Ayarlar menüsündeki **Yedekleme** bütün kayıtları tek dosyaya indirir ve geri yükler. Silinen kayıt bütün modüllerde birkaç saniye içinde **Geri al** ile döner.
 
 ## Teknik yapı
 
@@ -36,6 +36,7 @@ Düz HTML, CSS ve JavaScript; derleme adımı yok. Giriş ve bulut verisi için 
 | `js/firebase.js` | Oturum, bulut okuma, Vefa paylaşımı |
 | `js/db.js` | Cihazdaki veritabanı (IndexedDB) |
 | `js/hk-kuyruk.js` | Buluta gönderilmeyi bekleyen kayıtlar ve birleştirme |
+| `js/hk-gerial.js` | Silineni geri alma çubuğu |
 | `js/hk-yedek.js` | Yedeği indirme ve geri yükleme |
 | `js/hk-xlsx.js`, `js/hk-foto.js` | Excel ve PNG üretimi |
 | `js/vendor/` | Firebase kütüphanesi |

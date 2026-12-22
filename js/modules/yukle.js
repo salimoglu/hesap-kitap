@@ -324,6 +324,17 @@ function satirEkleKaydet(){
 function satirSil(bolum,id){
   if(!confirm("Bu satırı kaldırmak istiyor musunuz?"))return;
   sablonInit();
+  var ekSatir=(_ekstra[bolum]||[]).find(function(s){return s.id===id;}),sira=_sira[bolum].indexOf(id),tutar=_veri[id];
+  hkGeriAlGoster("Satır kaldırıldı",function(){
+    sablonInit();
+    _gizli[bolum]=_gizli[bolum].filter(function(x){return x!==id;});
+    if(ekSatir)hkGeriKoy(_ekstra[bolum],ekSatir,-1);
+    _sira[bolum]=_sira[bolum].filter(function(x){return x!==id;});
+    _sira[bolum].splice(sira<0?_sira[bolum].length:sira,0,id);
+    if(tutar!==undefined)_veri[id]=tutar;
+    hesapla();
+    sablonKaydetVeSenk();bkaydet();brender();
+  });
   if(sablonSatirIdMi(bolum,id)){
     if(_gizli[bolum].indexOf(id)<0)_gizli[bolum].push(id);
   }else{
@@ -331,6 +342,7 @@ function satirSil(bolum,id){
   }
   if(_sira[bolum])_sira[bolum]=_sira[bolum].filter(function(rid){return rid!==id;});
   delete _veri[id];
+  hesapla();
   sablonKaydetVeSenk();bkaydet();brender();
 }
 function butceRaporSatirlari(){
@@ -682,6 +694,7 @@ function brender(){
 }
 function bguncelle(){hesapla();var g=gelirTaban(),hr=harcanan(),kalan=g-hr;document.querySelectorAll("[data-hesap]").forEach(function(el){el.textContent=bpara(_veri[el.dataset.hesap]||0);});document.querySelectorAll("[data-pct]").forEach(function(el){el.textContent=bpct(_veri[el.dataset.pct]||0,g);});var hEl=$("bt-harcanan");if(hEl)hEl.textContent=bpara(hr);var hPct=$("bt-harcanan-pct");if(hPct)hPct.textContent=bpct(hr,g);var kEl=$("bt-kalan");if(kEl)kEl.textContent=bpara(kalan);var kPct=$("bt-kalan-pct");if(kPct)kPct.textContent=bpct(kalan,g);var hg=$("bt-head-gelir");if(hg)hg.textContent=bpara(g);var hh=$("bt-head-harcanan");if(hh)hh.textContent=bpara(hr);var hk=$("bt-head-kalan");if(hk){hk.textContent=bpara(kalan);hk.className="ozet-val "+(kalan>=0?"net":"gider");}}
 function bayDegistir(dir){
+  hkGeriAlKapat(); /* silinen satirin tutari o aya aitti */
   if(dir<0){_ay--;if(_ay<0){_ay=11;_yil--;}}
   else{_ay++;if(_ay>11){_ay=0;_yil++;}}
   butceYerelden();brender();
@@ -1222,16 +1235,26 @@ function kbagla(){
   document.querySelectorAll(".kr-sil-btn").forEach(function(btn){btn.addEventListener("click",function(){
     var eski=_h.find(function(x){return x.id===btn.dataset.id;});
     if(!eski)return;
+    var sira=_h.indexOf(eski),onceki=Object.assign({},eski);
+    function geriAlinabilir(){
+      hkGeriAlGoster("Kayıt silindi",function(){
+        _h=_h.filter(function(x){return x.id!==onceki.id;});
+        hkGeriKoy(_h,onceki,sira);
+        kfbKaydet();krender();
+      });
+    }
     /* Duzenli: gorunen aydan itibaren bitir, gecmis aylar kalsin */
     if(harTip(eski)==="duzenli"&&eski.basTarih&&eski.basTarih<buAy()){
       if(!confirm("Bu aydan itibaren silinsin mi?\nGeçmiş aylardaki kayıtlar kalır."))return;
       if(duzenliGecmisiKoruyarakBitir(eski,ayOnceki(buAy()))){
+        geriAlinabilir();
         kfbKaydet();krender();
         return;
       }
     }
     if(!confirm("Silmek?"))return;
     _h=_h.filter(function(x){return x.id!==btn.dataset.id;});
+    geriAlinabilir();
     kfbKaydet();krender();
   });});
   var abAc=$("kr-abonelik-ac");
@@ -1280,6 +1303,11 @@ function kbagla(){
       if(!confirm(x.sirket+" silinsin mi?"))return;
       _abDokunuldu=true;
       _ab=_ab.filter(function(k){return k.id!==x.id;});
+      hkGeriAlGoster("Abonelik silindi",function(){
+        _abDokunuldu=true;
+        hkGeriKoy(_ab,x,-1);abSirala();
+        abFormDomdan();kfbKaydet();krender();
+      });
       if(_abAktif===x.id)abFormSifirla();
       kfbKaydet();krender();
     });
@@ -2112,7 +2140,12 @@ function abagla(){
   document.querySelectorAll(".alt-sil-btn").forEach(function(btn){
     btn.addEventListener("click",function(){
       if(!confirm("Bu kaydı silmek istiyor musunuz?"))return;
+      var sira=_kayitlar.findIndex(function(x){return x.id===btn.dataset.id;}),silinen=_kayitlar[sira];
       _kayitlar=_kayitlar.filter(function(x){return x.id!==btn.dataset.id;});
+      if(silinen)hkGeriAlGoster("Kayıt silindi",function(){
+        hkGeriKoy(_kayitlar,silinen,sira);
+        afbKaydet();arender();
+      });
       afbKaydet();arender();
     });
   });
@@ -3754,7 +3787,12 @@ function bagla(){
   document.querySelectorAll(".vf2-sil-btn").forEach(function(btn){
     btn.addEventListener("click",async function(){
       if(!confirm("Bu yatırımı silmek istiyor musunuz?"))return;
+      var sira=_aylar.findIndex(function(a){return a.id===btn.dataset.id;}),silinen=_aylar[sira];
       _aylar=_aylar.filter(function(a){return a.id!==btn.dataset.id;});
+      if(silinen)hkGeriAlGoster("Yatırım silindi",async function(){
+        hkGeriKoy(_aylar,silinen,sira);
+        await fbKaydet();render();
+      });
       await fbKaydet();render();
     });
   });
@@ -4149,7 +4187,17 @@ function kisiDetayGuncelle(kid){
     btn.addEventListener("click",async function(){
       if(!confirm("Bu zekat kaydını silmek istiyor musunuz?"))return;
       var kk=_kisiler.find(function(x){return x.id===btn.dataset.kid;});
-      if(kk&&kk.zekatlar)kk.zekatlar=kk.zekatlar.filter(function(z){return z.id!==btn.dataset.zid;});
+      if(kk&&kk.zekatlar){
+        var sira=kk.zekatlar.findIndex(function(z){return z.id===btn.dataset.zid;}),silinen=kk.zekatlar[sira];
+        kk.zekatlar=kk.zekatlar.filter(function(z){return z.id!==btn.dataset.zid;});
+        if(silinen)hkGeriAlGoster("Zekat kaydı silindi",async function(){
+          var k2=_kisiler.find(function(x){return x.id===btn.dataset.kid;});
+          if(!k2)return;
+          if(!k2.zekatlar)k2.zekatlar=[];
+          hkGeriKoy(k2.zekatlar,silinen,sira);
+          await fbKaydet();render();
+        });
+      }
       await fbKaydet();
       kisiDetayGuncelle(btn.dataset.kid);
       render();
@@ -4213,7 +4261,12 @@ function bagla(){
     btn.addEventListener("click",async function(e){
       e.stopPropagation();
       if(!confirm("Bu kişiyi ve tüm zekat kayıtlarını silmek istiyor musunuz?"))return;
+      var sira=_kisiler.findIndex(function(k){return k.id===btn.dataset.id;}),silinen=_kisiler[sira];
       _kisiler=_kisiler.filter(function(k){return k.id!==btn.dataset.id;});
+      if(silinen)hkGeriAlGoster("Kişi silindi",async function(){
+        hkGeriKoy(_kisiler,silinen,sira);
+        await fbKaydet();render();
+      });
       if(_aktifKisi===btn.dataset.id){mhKapat("mh-detay-modal");}
       await fbKaydet();render();
     });

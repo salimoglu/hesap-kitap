@@ -406,6 +406,12 @@ var KategorilerDB = {
     hkKategorilerBildir();
     return result;
   },
+  geriEkle: async function(kat) {
+    await openDB();
+    await promisify(tx(STORES.KATEGORILER, "readwrite").put(Object.assign({}, kat)));
+    await kategorileriBulutaYaz();
+    hkKategorilerBildir();
+  },
   /** Ayni anlama gelen kategorileri birlestirir; islem etiketlerini tek canonical forma ceker. */
   dedupeNormalizeAll: async function() {
     await openDB();

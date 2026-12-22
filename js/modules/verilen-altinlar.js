@@ -525,6 +525,7 @@ var VerilenAltinlarModule = (function () {
       btn.addEventListener("click", async function (e) {
         e.stopPropagation();
         if (!confirm("Bu kaydı silmek istiyor musunuz?")) return;
+        kayitGeriAl(btn.dataset.id);
         _kayitlar = _kayitlar.filter(function (x) {
           return x.id !== btn.dataset.id;
         });
@@ -561,6 +562,7 @@ var VerilenAltinlarModule = (function () {
         if (!_aktif) return;
         if (!confirm("Bu kaydı silmek istiyor musunuz?")) return;
         var id = _aktif.id;
+        kayitGeriAl(id);
         _kayitlar = _kayitlar.filter(function (x) {
           return x.id !== id;
         });
@@ -569,6 +571,18 @@ var VerilenAltinlarModule = (function () {
         render();
       });
     }
+  }
+
+  /** Kayit listeden cikarilmadan once cagrilir. */
+  function kayitGeriAl(id) {
+    var silinen = _kayitlar.find(function (x) { return x.id === id; });
+    if (!silinen) return;
+    hkGeriAlGoster("Kayıt silindi", async function () {
+      hkGeriKoy(_kayitlar, silinen, -1);
+      vaSirala();
+      await fbKaydet();
+      render();
+    });
   }
 
   async function kaydet() {

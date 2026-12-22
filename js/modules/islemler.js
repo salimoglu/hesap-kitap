@@ -1293,9 +1293,15 @@ const IslemlerModule = (() => {
   function katSilKapat(){$("modal-kat-sil").classList.add("hidden");_katSilId=null;katAltModalDurumGuncelle();}
   async function katSilOnayla(){
     if(!_katSilId)return;
+    const silinen=_kategoriler.find(k=>k.id===_katSilId);
+    const yenile=async()=>{
+      _kategoriler=await KategorilerDB.getAll();
+      renderKatListe();doldurGrupSelect(_katTip);doldurGrupFilter();renderHgList("");renderList();renderSummary();renderKategoriOzeti();
+    };
+    if(silinen)hkGeriAlGoster("Kategori silindi",async()=>{await KategorilerDB.geriEkle(silinen);await yenile();});
     await KategorilerDB.delete(_katSilId);
-    _kategoriler=await KategorilerDB.getAll();
-    katSilKapat();renderKatListe();doldurGrupSelect(_katTip);doldurGrupFilter();renderHgList("");renderList();renderSummary();renderKategoriOzeti();
+    katSilKapat();
+    await yenile();
   }
 
   function doldurGrupSelect(tip){
@@ -1382,33 +1388,15 @@ const IslemlerModule = (() => {
   function silModalKapat(){$("modal-sil").classList.add("hidden");_silId=null;}
   async function silOnayla(){
     if(!_silId)return;
-    var id=_silId,uid=hkYerelUid();
+    var id=_silId;
     silModalKapat();
     var silinen=await IslemlerDB.getById(id);
     await IslemlerDB.delete(id);
-    if(silinen)geriAlGoster(silinen,uid);
-    await yukle({altaKaydir:false});
-  }
-  /* Silinen islem kisa sure geri alinabilir. */
-  var _geriAlZaman=null;
-  function geriAlKapat(){
-    clearTimeout(_geriAlZaman);
-    var b=$("hk-gerial");if(b)b.remove();
-  }
-  function geriAlGoster(islem,uid){
-    geriAlKapat();
-    var b=document.createElement("div");
-    b.id="hk-gerial";b.className="hk-gerial";b.setAttribute("role","status");
-    var m=document.createElement("span");m.textContent="\u0130\u015flem silindi";
-    var d=document.createElement("button");d.type="button";d.textContent="Geri al";
-    d.addEventListener("click",async function(){
-      geriAlKapat();
-      if(hkYerelUid()!==uid)return;
-      await IslemlerDB.geriEkle(islem);
+    if(silinen)hkGeriAlGoster("\u0130\u015flem silindi",async function(){
+      await IslemlerDB.geriEkle(silinen);
       await yukle({altaKaydir:false});
     });
-    b.appendChild(m);b.appendChild(d);document.body.appendChild(b);
-    _geriAlZaman=setTimeout(geriAlKapat,8000);
+    await yukle({altaKaydir:false});
   }
 
   function mobilPanelAktifMi(){

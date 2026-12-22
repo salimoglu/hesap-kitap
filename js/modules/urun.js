@@ -262,7 +262,12 @@ function bagla(){
     btn.addEventListener("click",function(e){
       e.stopPropagation();
       if(!confirm("Bu ürünü silmek istiyor musunuz?"))return;
+      var sira=_urunler.findIndex(function(x){return x.id===btn.dataset.id;}),silinen=_urunler[sira];
       _urunler=_urunler.filter(function(x){return x.id!==btn.dataset.id;});
+      if(silinen)hkGeriAlGoster("Ürün silindi",function(){
+        hkGeriKoy(_urunler,silinen,sira);
+        fbKaydet();render();
+      });
       if(_detayId===btn.dataset.id)_detayId=null;
       fbKaydet();render();
     });
