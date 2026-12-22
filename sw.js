@@ -1,5 +1,5 @@
 // sw.js — once internet; internet yoksa veya 3 sn icinde cevap gelmezse onbellek
-const CACHE = "hesap-kitap-v297";
+const CACHE = "hesap-kitap-v298";
 const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
@@ -8,7 +8,7 @@ const ASSETS = [
   BASE + "/js/vendor/firebase-app-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-database-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-auth-compat-10.14.1.js",
-  BASE + "/js/hk-version.js?v=2.0",
+  BASE + "/js/hk-version.js?v=2.1",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-foto.js?v=20261222foto",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
@@ -20,8 +20,8 @@ const ASSETS = [
   BASE + "/js/db.js?v=20261222acilis",
   BASE + "/js/modules/islemler.js?v=20261115duzelt",
   BASE + "/js/modules/birikim.js?v=20261222hesap",
-  BASE + "/js/modules/verilen-altinlar.js?v=20261222acilis",
-  BASE + "/js/modules/yukle.js?v=20261222acilis",
+  BASE + "/js/modules/verilen-altinlar.js?v=20261222adlar",
+  BASE + "/js/modules/yukle.js?v=20261222adlar",
   BASE + "/js/modules/alacaklar.js?v=20261122tik",
   BASE + "/js/modules/urun.js?v=20261115duzelt",
   BASE + "/js/modules/cocugum.js?v=20261222hesap",

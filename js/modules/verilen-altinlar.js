@@ -7,31 +7,10 @@ var VerilenAltinlarModule = (function () {
   var _initPromise = null;
   var _vaModalKoruma = 0;
   var VA_LS_KEY = "hk-verilen-altinlar";
-  var VA_TOHUM_FLAG = "hk-verilen-altin-tohum";
 
   var VA_GRAM = { gram: 1, ceyrek: 1.75, yarim: 3.5, tam: 7, ata: 7.2 };
   var VA_LABEL = { gram: "Gram", ceyrek: "Çeyrek", yarim: "Yarım", tam: "Tam", ata: "Ata" };
   var VA_TURLER = ["gram", "ceyrek", "yarim", "tam", "ata"];
-
-  /* İlk kurulum — tablodan aktarılan kayıtlar (liste boşken bir kez yüklenir) */
-  var VA_TOHUM = [
-    { id: "va-tohum-01", kisi: "FEYZİ", aciklama: "Düğün", tur: "yarim", adet: 1 },
-    { id: "va-tohum-02", kisi: "MUSTAFA SARKIR", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-03", kisi: "MESUT İNCE", aciklama: "Düğün", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-04", kisi: "İSMAİL ALTAN", aciklama: "Düğün", tur: "ata", adet: 1 },
-    { id: "va-tohum-05", kisi: "SÜMEYRA ABLAM", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-06", kisi: "YILMAZ KARABULUT", aciklama: "Düğün", tur: "ata", adet: 1, tarih: "2023-05-16", gunDegerTl: 9450 },
-    { id: "va-tohum-07", kisi: "FERHAT BOZOK", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-08", kisi: "GÜLŞAH", aciklama: "Düğün için (çocuğun altını verildi)", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-09", kisi: "İSMAİL ALTAN", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-10", kisi: "ZELİHA", aciklama: "Düğün için", tur: "yarim", adet: 1 },
-    { id: "va-tohum-11", kisi: "YILMAZ KARABULUT", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1 },
-    { id: "va-tohum-12", kisi: "BEKİR EROĞLU", aciklama: "Düğün", tur: "ceyrek", adet: 1, tarih: "2025-05-20", gunDegerTl: 6600 },
-    { id: "va-tohum-13", kisi: "SÜHEYLA", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1, tarih: "2025-05-20", gunDegerTl: 6600 },
-    { id: "va-tohum-14", kisi: "ZELİHA", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1, tarih: "2025-08-20" },
-    { id: "va-tohum-15", kisi: "FEYZİ", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1, tarih: "2025-10-02", gunDegerTl: 10000 },
-    { id: "va-tohum-16", kisi: "SÜMEYRA ABLAM", aciklama: "Çocuğu için", tur: "ceyrek", adet: 1, tarih: "2026-04-01", gunDegerTl: 11000 }
-  ];
 
   var ALTIN_FIYAT_URLS = [
     "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json",
@@ -180,20 +159,6 @@ var VerilenAltinlarModule = (function () {
     }
   }
 
-  function tohumBayrakOku() {
-    try {
-      return localStorage.getItem(VA_TOHUM_FLAG) === "1";
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function tohumBayrakYaz() {
-    try {
-      localStorage.setItem(VA_TOHUM_FLAG, "1");
-    } catch (e) {}
-  }
-
   async function fbHazirBekle() {
     if (typeof window._fbReady !== "undefined" && window._fbReady && typeof window._fbReady.then === "function") {
       try {
@@ -227,7 +192,6 @@ var VerilenAltinlarModule = (function () {
         _kayitlar = liste;
         vaSirala();
         yerelYaz();
-        tohumBayrakYaz();
         return true;
       }
       return false;
@@ -246,26 +210,6 @@ var VerilenAltinlarModule = (function () {
       if (!tb) return -1;
       return tb.localeCompare(ta);
     });
-  }
-
-  async function tohumYukle() {
-    if (_kayitlar.length > 0) return;
-    if (tohumBayrakOku()) return;
-    if (!HK_KUYRUK.okunduMu("verilen_altinlar") || HK_KUYRUK.cevrimdisiMi()) return;
-    VA_TOHUM.forEach(function (r) {
-      _kayitlar.push({
-        id: r.id,
-        kisi: r.kisi,
-        aciklama: r.aciklama || "",
-        tur: r.tur,
-        adet: r.adet || 1,
-        tarih: r.tarih || "",
-        gunDegerTl: r.gunDegerTl
-      });
-    });
-    vaSirala();
-    tohumBayrakYaz();
-    await fbKaydet();
   }
 
   async function fbKaydet() {
@@ -678,10 +622,8 @@ var VerilenAltinlarModule = (function () {
         vaSirala();
         /* FB boş/erişilemezken yerelde kalan kayıtları geri yükle */
         await fbKaydet();
-        tohumBayrakYaz();
       }
     }
-    await tohumYukle();
     await gramFiyatYukle();
     guvenliRender();
     gramFiyatCek().then(function (f) {

@@ -93,7 +93,7 @@ function yaklasik(ad, gercek, beklenen) {
 }
 var ortUyeler = [
   { id: "u1", ad: "Ayşe Yılmaz", rol: "Üye" },
-  { id: "u2", ad: "Fatma İNCE", rol: "Üye" },
+  { id: "u2", ad: "Ada İLKİN", rol: "Üye" },
   { id: "u3", ad: "Yeni Üye", rol: "Üye" }
 ];
 var ortAylar = [
@@ -105,13 +105,13 @@ var ort = context.VefaModule.uyeOrtalamalari(ortUyeler, ortAylar);
 yaklasik("sürekli ödeyen ortalama", ort[0], 3750);
 yaklasik("eksik ay ortalama", ort[1], 2250);
 if (ort[2] != null) fail("ödemeyen üye ortalaması", ort[2]);
-var selmaOrt = context.VefaModule.uyeOrtalamalari(
+var ortSonuc = context.VefaModule.uyeOrtalamalari(
   [{ id: "u1" }, { id: "u2" }, { id: "u3" }, { id: "u4" }, { id: "u5" }],
   [{ toplamOdeme: 11540, odemeler: { u1: true, u2: true, u3: true, u4: true } }]
 );
-yaklasik("secilmeyen yeni uye payi dusurmez", selmaOrt[0], 2885);
-yaklasik("secilen esit pay", selmaOrt[3], 2885);
-if (selmaOrt[4] != null) fail("secilmeyen uye ortalamasi", selmaOrt[4]);
+yaklasik("secilmeyen yeni uye payi dusurmez", ortSonuc[0], 2885);
+yaklasik("secilen esit pay", ortSonuc[3], 2885);
+if (ortSonuc[4] != null) fail("secilmeyen uye ortalamasi", ortSonuc[4]);
 var tam = context.VefaModule.uyeOrtalamalari(
   [{ id: "a", ad: "A", rol: "Üye" }, { id: "b", ad: "B", rol: "Üye" }],
   [
@@ -138,11 +138,11 @@ if (ortalamaHucre[2] === ortalamaHucre[1]) fail("eksik ay tam ayla aynı", ortal
 
 var payHtml = context.VefaModule.onizleme({
   uyeler: [
-    { id: "u1", ad: "Zafer EROĞLU", rol: "Başkan" },
-    { id: "u2", ad: "Fatma İNCE", rol: "Üye" },
-    { id: "u3", ad: "Güler UÇAR", rol: "Üye" },
-    { id: "u4", ad: "Salim EROĞLU", rol: "Üye" },
-    { id: "u5", ad: "Selma BEKTAŞ", rol: "Üye" }
+    { id: "u1", ad: "Deniz ÖRNEK", rol: "Başkan" },
+    { id: "u2", ad: "Ada İLKİN", rol: "Üye" },
+    { id: "u3", ad: "Çınar GÜÇLÜ", rol: "Üye" },
+    { id: "u4", ad: "Ege ÖRNEK", rol: "Üye" },
+    { id: "u5", ad: "Selin BAŞAK", rol: "Üye" }
   ],
   aylar: [
     { key: "2025-08", toplamOdeme: 11540, odemeler: { u1: true, u2: true, u3: true, u4: true }, yatirimlar: [] }
@@ -164,7 +164,7 @@ if (payHtml.indexOf("vf2-ay-paylar") < 0) fail("telefon ay listesi yok");
 if (payHtml.indexOf('id="vf2-yatirim-btn"') >= 0) fail("salt okurda yatirim butonu");
 var saltKart = ((payHtml.split("vf2-cards")[1] || "").split("vf2-durum-panel")[0]);
 if (saltKart.indexOf("<button") >= 0) fail("salt okur kartinda buton var");
-if (saltKart.indexOf("Zafer") < 0 || saltKart.indexOf("Selma") < 0) fail("telefon adlari yok");
+if (saltKart.indexOf("Deniz") < 0 || saltKart.indexOf("Selin") < 0) fail("telefon adlari yok");
 
 var ciftAylar = [
   { id: "k1", key: "2026-11", toplamOdeme: 8000, odemeler: { u1: true, u2: false }, yatirimlar: [{ id: "a", tip: "ceyrek", adet: 1 }] },
@@ -172,8 +172,8 @@ var ciftAylar = [
 ];
 var ciftHtml = context.VefaModule.onizleme({
   uyeler: [
-    { id: "u1", ad: "Zafer EROĞLU", rol: "Başkan" },
-    { id: "u2", ad: "Fatma İNCE", rol: "Üye" }
+    { id: "u1", ad: "Deniz ÖRNEK", rol: "Başkan" },
+    { id: "u2", ad: "Ada İLKİN", rol: "Üye" }
   ],
   aylar: ciftAylar,
   gramFiyat: 0
@@ -182,7 +182,7 @@ if (ciftHtml.indexOf('data-pfiltre="borc"') < 0) fail("altin suzgeci yok");
 if (ciftHtml.indexOf('<button type="button" class="alt-durum-btn') >= 0) fail("salt okurda durum butonu");
 var ciftTablo = ciftHtml.split("vf2-cards")[0] || "";
 var siraHtml = context.VefaModule.onizleme({
-  uyeler: [{ id: "u1", ad: "Zafer EROĞLU", rol: "Başkan" }],
+  uyeler: [{ id: "u1", ad: "Deniz ÖRNEK", rol: "Başkan" }],
   aylar: [
     { id: "eski", key: "2025-06", toplamOdeme: 1000, odemeler: { u1: true }, yatirimlar: [] },
     { id: "yeni", key: "2025-07", toplamOdeme: 2000, odemeler: { u1: true }, yatirimlar: [] }
@@ -195,7 +195,7 @@ siraTablo.replace(/vf2-td-ay[^>]*>([^<]+)/g, function (_, ic) { siraAylar.push(i
 if (siraAylar[0] !== "Temmuz 2025") fail("yeni odeme ustte", siraAylar.join("|"));
 if (siraAylar[siraAylar.length - 1] !== "Haziran 2025") fail("ilk odeme altta", siraAylar.join("|"));
 var ayniAyHtml = context.VefaModule.onizleme({
-  uyeler: [{ id: "u1", ad: "Zafer EROĞLU", rol: "Başkan" }],
+  uyeler: [{ id: "u1", ad: "Deniz ÖRNEK", rol: "Başkan" }],
   aylar: [
     { id: "ilk", key: "2026-11", toplamOdeme: 1000, odemeler: { u1: true }, yatirimlar: [] },
     { id: "son", key: "2026-11", toplamOdeme: 3000, odemeler: { u1: true }, yatirimlar: [] }
@@ -214,7 +214,7 @@ var eskiAylar = [
   { key: "2026-11", toplamOdeme: 500, odemeler: { u1: true }, yatirimlar: [] }
 ];
 context.VefaModule.onizleme({
-  uyeler: [{ id: "u1", ad: "Zafer EROĞLU", rol: "Başkan" }],
+  uyeler: [{ id: "u1", ad: "Deniz ÖRNEK", rol: "Başkan" }],
   aylar: eskiAylar,
   gramFiyat: 0
 });
@@ -247,8 +247,8 @@ if (liste[1].key !== "2026-12" || liste[1].toplamOdeme !== 3500) fail("duzenlene
 var ornek = {
   gramFiyat: 3000,
   uyeler: [
-    { id: "u1", ad: "Zafer EROĞLU", rol: "Başkan" },
-    { id: "u2", ad: "Fatma İNCE", rol: "Üye" }
+    { id: "u1", ad: "Deniz ÖRNEK", rol: "Başkan" },
+    { id: "u2", ad: "Ada İLKİN", rol: "Üye" }
   ],
   aylar: [
     {
@@ -296,8 +296,8 @@ context.VefaModule.excelOlustur(ornek, simdi).then(function (pack) {
     if (sst.indexOf(metin) < 0) fail("metin yok", metin);
   }
   icerir("HESAP KİTAP  —  VEFA YATIRIM VE BİRİKİM");
-  icerir("Zafer EROĞLU");
-  icerir("Fatma İNCE");
+  icerir("Deniz ÖRNEK");
+  icerir("Ada İLKİN");
   icerir("Ali Veli (grup dışı)");
   icerir("Acil");
   icerir("GENEL DURUM");
