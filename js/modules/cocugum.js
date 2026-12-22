@@ -262,7 +262,7 @@ var CocugumModule = (function () {
 
   function yerelPaketOku() {
     try {
-      var raw = localStorage.getItem(LS_KEY);
+      var raw = localStorage.getItem(hkYerelAnahtar(LS_KEY));
       if (!raw) return { kayitlar: [], cocuklar: [], aktifCocukId: "" };
       var parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -280,7 +280,7 @@ var CocugumModule = (function () {
 
   function yerelYaz() {
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify({
+      localStorage.setItem(hkYerelAnahtar(LS_KEY), JSON.stringify({
         v: 2,
         kayitlar: _kayitlar,
         cocuklar: _cocuklar,

@@ -8,12 +8,53 @@ var DB_VERSION = 2;
 var STORES = { ISLEMLER: "islemler", KATEGORILER: "kategoriler", AYARLAR: "ayarlar" };
 var _db = null;
 
+/**
+ * Yerel veri hesap basina ayridir.
+ * Ayrimdan once tek ortak depo vardi: o depo, guncelleme aninda oturumu acik olan hesaba kalir.
+ * Oturum kapaliysa sahibi bilinemez ("-") ve hicbir hesap okumaz.
+ * Bu satirlar giris yapilmadan once, dosya yuklenirken calismali.
+ */
+var HK_ESKI_SAHIP_KEY = "hk-yerel-eski-sahip";
+try {
+  if (!localStorage.getItem(HK_ESKI_SAHIP_KEY)) {
+    localStorage.setItem(HK_ESKI_SAHIP_KEY, localStorage.getItem("hk-oturum-uid") || "-");
+  }
+} catch (eEs) {}
+
+function hkYerelUid() {
+  try {
+    var u = typeof fbMevcutKullanici === "function" ? fbMevcutKullanici() : null;
+    if (u && u.uid && !u.isAnonymous) return u.uid;
+  } catch (e) {}
+  try { return localStorage.getItem("hk-oturum-uid") || ""; } catch (e2) {}
+  return "";
+}
+
+/** localStorage / IndexedDB adini oturumdaki hesaba baglar. */
+function hkYerelAnahtar(ad) {
+  var uid = hkYerelUid();
+  var eskiSahip = "";
+  try { eskiSahip = localStorage.getItem(HK_ESKI_SAHIP_KEY) || ""; } catch (e) {}
+  if (uid && uid === eskiSahip) return ad;
+  return ad + ":" + (uid || "oturumsuz");
+}
+
+var _dbAd = "";
 var _dbAcma = null;
 function openDB() {
+  if (!hkYerelUid()) return Promise.reject(new Error("Yerel veri icin oturum gerekli"));
+  var ad = hkYerelAnahtar(DB_NAME);
+  if (_dbAd !== ad) {
+    if (_db) _db.close();
+    _db = null;
+    _dbAcma = null;
+    _dbAd = ad;
+    hkIslemlerOnbellekTemizle();
+  }
   if (_db) return Promise.resolve(_db);
   if (_dbAcma) return _dbAcma;
   _dbAcma = new Promise(function(resolve, reject) {
-    var req = indexedDB.open(DB_NAME, DB_VERSION);
+    var req = indexedDB.open(ad, DB_VERSION);
     req.onupgradeneeded = function(e) {
       var db = e.target.result;
       if (!db.objectStoreNames.contains(STORES.ISLEMLER)) {
@@ -30,11 +71,20 @@ function openDB() {
       }
     };
     req.onsuccess = function(e) {
-      _db = e.target.result;
-      _db.onversionchange = function() { _db.close(); _db = null; _dbAcma = null; };
+      var acilan = e.target.result;
+      if (_dbAd !== ad) {
+        acilan.close();
+        reject(new Error("Hesap degisti"));
+        return;
+      }
+      _db = acilan;
+      acilan.onversionchange = function() {
+        acilan.close();
+        if (_db === acilan) { _db = null; _dbAcma = null; }
+      };
       resolve(_db);
     };
-    req.onerror = function() { _dbAcma = null; reject(req.error); };
+    req.onerror = function() { if (_dbAd === ad) _dbAcma = null; reject(req.error); };
   });
   return _dbAcma;
 }
@@ -187,20 +237,25 @@ function hkIslemlerBildir() {
 /** Islemler sekmesi acilmadan IndexedDB okumasini baslat (app.js initApp ile paralel). */
 function hkIslemlerOnyukle() {
   if (window._hkIslemlerOnbellekPromise) return window._hkIslemlerOnbellekPromise;
-  window._hkIslemlerOnbellekPromise = openDB().then(function() {
+  var ad = "";
+  var soz = openDB().then(function() {
+    ad = _dbAd;
     return Promise.all([
       getAll(tx(STORES.ISLEMLER, "readonly")),
       getAll(tx(STORES.KATEGORILER, "readonly"))
     ]);
   }).then(function(arr) {
+    if (_dbAd !== ad) return arr;
     window._hkIslemlerOnbellek = arr[0];
     window._hkKategorilerOnbellek = arr[1];
     return arr;
   }).catch(function(err) {
-    window._hkIslemlerOnbellekPromise = null;
+    if (window._hkIslemlerOnbellekPromise === soz) window._hkIslemlerOnbellekPromise = null;
     throw err;
   });
-  return window._hkIslemlerOnbellekPromise;
+  window._hkIslemlerOnbellekPromise = soz;
+  soz.catch(function() {});
+  return soz;
 }
 
 function hkIslemlerOnbellekTemizle() {
@@ -441,9 +496,13 @@ var KategorilerDB = {
 
 window.initApp = async function(opt) {
   opt = opt || {};
+  /* Oturum yoksa acilacak hesap deposu da yok; giristen sonra app.js yeniden cagirir. */
+  var uid = hkYerelUid();
+  if (!uid) return;
   await openDB();
-  hkIslemlerOnyukle();
+  window._hkYerelHazirUid = uid;
   if (opt.hizli) {
+    hkIslemlerOnyukle();
     setTimeout(function() {
       KategorilerDB.seedDefaults().catch(function() {});
     }, 0);
@@ -451,6 +510,7 @@ window.initApp = async function(opt) {
     return;
   }
   await KategorilerDB.seedDefaults();
+  hkIslemlerOnyukle();
   hkDedupeErtele();
 };
 

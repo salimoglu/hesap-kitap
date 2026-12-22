@@ -122,11 +122,11 @@ var BirikimModule = (function() {
   }
 
   function besYerelOku(){
-    try { return besNormalize(JSON.parse(localStorage.getItem("hk-birikim-bes") || "null")); }
+    try { return besNormalize(JSON.parse(localStorage.getItem(hkYerelAnahtar("hk-birikim-bes")) || "null")); }
     catch (e) { return []; }
   }
   function besYerelYaz(){
-    try { localStorage.setItem("hk-birikim-bes", JSON.stringify(_besKayitlar)); } catch (e) {}
+    try { localStorage.setItem(hkYerelAnahtar("hk-birikim-bes"), JSON.stringify(_besKayitlar)); } catch (e) {}
   }
 
   /* Firebase */
@@ -182,11 +182,11 @@ var BirikimModule = (function() {
     return out;
   }
   function donusumYerelOku(){
-    try { return donusumNormalize(JSON.parse(localStorage.getItem("hk-birikim-donusum") || "null")); }
+    try { return donusumNormalize(JSON.parse(localStorage.getItem(hkYerelAnahtar("hk-birikim-donusum")) || "null")); }
     catch (e) { return []; }
   }
   function donusumYerelYaz(){
-    try { localStorage.setItem("hk-birikim-donusum", JSON.stringify(_donusumler)); } catch (e) {}
+    try { localStorage.setItem(hkYerelAnahtar("hk-birikim-donusum"), JSON.stringify(_donusumler)); } catch (e) {}
   }
   function donusumBozulanToplam(d){
     var t=0;

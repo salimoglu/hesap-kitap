@@ -873,6 +873,8 @@ async function fbVefaPaylasimSil(id) {
 
 async function fbCikisBulut() {
   window._hkVefaSahipUid = "";
+  window._hkRtdbRole = "";
+  window._hkAuthEmails = [];
   try { localStorage.removeItem("hk-oturum-uid"); } catch (e) {}
   try { localStorage.removeItem("hk-rtdb-use-user-prefix"); } catch (e) {}
   try {
@@ -967,10 +969,12 @@ async function fbKategorileriYukle() {
   } catch (e) {}
   if (!fbMevcutKullanici()) return;
   if (typeof KategorilerDB === "undefined" || typeof openDB === "undefined") return;
+  var uid = fbMevcutKullanici().uid;
   try {
     var val = await fbRtdbOku("kategoriler");
     await openDB();
     var yerel = await KategorilerDB.getAll();
+    if (!fbHalaAyniKullanici(uid)) return;
     var uzak = fbKategorilerRemoteToArray(val);
     if (uzak.length === 0 || !fbVeriGecerli("kategoriler", val)) {
       if (yerel.length > 0) {
@@ -990,6 +994,12 @@ async function fbKategorileriYukle() {
   } catch (e) {
     console.warn("fbKategorileriYukle:", e);
   }
+}
+
+/** Uzun suren okuma sirasinda hesap degistiyse sonuc kullanilmamali. */
+function fbHalaAyniKullanici(uid) {
+  var u = fbMevcutKullanici();
+  return !!(u && u.uid === uid);
 }
 
 async function fbIslemleriBuludanOku() {
@@ -1015,11 +1025,14 @@ async function fbVerileriYukle() {
     console.warn("fbVerileriYukle: oturum yok; islemler yerel IndexedDB'de birakiliyor.");
     return;
   }
+  var uid = fbMevcutKullanici().uid;
   try {
     var fbData = await fbIslemleriBuludanOku();
     await openDB();
+    if (!fbHalaAyniKullanici(uid)) return;
     if (!fbData || !fbVeriGecerli("islemler", fbData)) {
       const mevcut = await IslemlerDB.getAll();
+      if (!fbHalaAyniKullanici(uid)) return;
       if (mevcut.length > 0) {
         const obj = {};
         mevcut.forEach(function(item) { obj[String(item.id)] = Object.assign({}, item); });
