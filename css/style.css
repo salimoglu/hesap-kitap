@@ -9099,8 +9099,8 @@ html.theme-light #birikim-container .bk-bes-satir:hover {
   /* Tümü | Grup | Ay | Kategoriler — tek satır, açılır seçim */
   #tab-islemler .islemler-sol > .filtre-bar {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.05fr) minmax(0, 1.15fr) auto;
-    grid-template-areas: "type grup ay kat";
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.05fr) minmax(0, 1.15fr) auto auto;
+    grid-template-areas: "type grup ay ara kat";
     gap: 4px;
     padding: 4px 6px;
     align-items: stretch;
@@ -10741,3 +10741,34 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   font-family: var(--font-body); font-size: 14px; font-weight: 800; cursor: pointer;
 }
 .lock-sifre-bilgi { margin: 0; font-size: 13px; line-height: 1.45; text-align: center; color: var(--text-primary); }
+
+/* —— Islemlerde arama —— */
+.btn-islem-ara {
+  grid-area: ara; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  min-width: 34px; min-height: 30px; padding: 0 8px; cursor: pointer;
+  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--gold);
+}
+.btn-islem-ara[aria-expanded="true"] { border-color: var(--gold); background: rgba(240, 184, 64, 0.12); }
+.islem-ara-kutu {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 6px 8px;
+  background: var(--bg-card); border-bottom: 1px solid var(--border);
+}
+/* 16px: iPhone dokununca ekrani yakinlastirmasin */
+.islem-ara-inp {
+  flex: 1; min-width: 0; height: 38px; padding: 0 12px; outline: none;
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-family: var(--font-body); font-size: 16px;
+}
+.islem-ara-inp:focus { border-color: var(--gold); }
+.islem-ara-inp::placeholder { color: var(--text-muted); font-size: 13px; }
+.islem-ara-sayi { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.islem-ara-sayi:empty { display: none; }
+.islem-ara-kapat { flex-shrink: 0; width: 38px; height: 38px; border: none; background: none; color: var(--text-secondary); font-size: 15px; cursor: pointer; }
+#islem-ara-tumu { margin-top: 10px; }
+/* Bilgisayarda arama dugmesine yer acmak icin Kategoriler telefondaki gibi yalniz simge */
+@media (min-width: 901px) {
+  #tab-islemler .filtre-bar .btn-yeni-kat-bar { min-width: 34px; min-height: 30px; padding: 0 8px; font-size: 0; }
+  #tab-islemler .filtre-bar .btn-yeni-kat-bar::before { content: "\2630"; font-size: 15px; }
+  #tab-islemler .filtre-bar #filter-grup { min-width: 0; flex: 1 1 110px; }
+  #tab-islemler .filtre-bar .ay-nav { min-width: 0; flex: 1 1 180px; }
+}
