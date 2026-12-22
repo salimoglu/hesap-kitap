@@ -1,24 +1,27 @@
-// sw.js — Network First: her zaman gunceli al, cache sadece fallback
-const CACHE = "hesap-kitap-v295";
+// sw.js — once internet; internet yoksa veya 3 sn icinde cevap gelmezse onbellek
+const CACHE = "hesap-kitap-v296";
 const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
   BASE + "/index.html",
   BASE + "/css/style.css?v=20261222foto",
-  BASE + "/js/hk-version.js?v=1.98",
+  BASE + "/js/vendor/firebase-app-compat-10.14.1.js",
+  BASE + "/js/vendor/firebase-database-compat-10.14.1.js",
+  BASE + "/js/vendor/firebase-auth-compat-10.14.1.js",
+  BASE + "/js/hk-version.js?v=1.99",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-foto.js?v=20261222foto",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
   BASE + "/js/hk-tanitim.js?v=20261212abone",
   BASE + "/js/hk-ayarlar.js?v=20261011vefa",
-  BASE + "/js/app.js?v=20261222kuyruk",
-  BASE + "/js/hk-kuyruk.js?v=20261222kuyruk",
-  BASE + "/js/firebase.js?v=20261222kuyruk",
-  BASE + "/js/db.js?v=20261222kuyruk",
+  BASE + "/js/app.js?v=20261222acilis",
+  BASE + "/js/hk-kuyruk.js?v=20261222acilis",
+  BASE + "/js/firebase.js?v=20261222acilis",
+  BASE + "/js/db.js?v=20261222acilis",
   BASE + "/js/modules/islemler.js?v=20261115duzelt",
   BASE + "/js/modules/birikim.js?v=20261222hesap",
-  BASE + "/js/modules/verilen-altinlar.js?v=20261222hesap",
-  BASE + "/js/modules/yukle.js?v=20261222hesap",
+  BASE + "/js/modules/verilen-altinlar.js?v=20261222acilis",
+  BASE + "/js/modules/yukle.js?v=20261222acilis",
   BASE + "/js/modules/alacaklar.js?v=20261122tik",
   BASE + "/js/modules/urun.js?v=20261115duzelt",
   BASE + "/js/modules/cocugum.js?v=20261222hesap",
@@ -35,10 +38,14 @@ const ASSETS = [
   BASE + "/icons/pwa-win-512.png?v=20260209desk"
 ];
 
+const BEKLE_MS = 3000;
+
 self.addEventListener("install", (e) => {
-  self.skipWaiting();
+  /* Dosyalardan biri inmezse kurulum iptal olur; eski surum ve onbellegi yerinde kalir. */
   e.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(ASSETS).catch(() => {}))
+    caches.open(CACHE)
+      .then(cache => cache.addAll(ASSETS.map(u => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -55,23 +62,34 @@ self.addEventListener("message", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (!e.request.url.startsWith(self.location.origin)) return;
+  if (!e.request.url.startsWith(self.location.origin + BASE + "/")) return;
   if (e.request.method !== "GET") return;
-
-  var isDoc =
-    e.request.mode === "navigate" ||
-    (e.request.destination === "document") ||
-    ((e.request.headers.get("accept") || "").indexOf("text/html") !== -1);
-
-  e.respondWith(
-    fetch(e.request, { cache: "no-store" })
-      .then(response => {
-        if (!isDoc && response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE).then(cache => cache.put(e.request, clone));
-        }
-        return response;
-      })
-      .catch(() => caches.match(e.request))
-  );
+  const isDoc = e.request.mode === "navigate";
+  e.respondWith(getir(e, isDoc));
 });
+
+/* Sayfa hangi adresle acilirsa acilsin (?hk_r=... gibi) onbellekteki index.html verilir. */
+function onbellekten(istek, isDoc) {
+  return caches.open(CACHE).then(c => isDoc ? c.match(BASE + "/index.html") : c.match(istek));
+}
+
+async function getir(e, isDoc) {
+  const ag = fetch(e.request, { cache: "no-store" }).then(yanit => {
+    /* index.html yalnizca kurulumda saklanir: dosyalariyla ayni surumde kalsin */
+    if (!isDoc && yanit.status === 200) {
+      const kopya = yanit.clone();
+      e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, kopya)));
+    }
+    return yanit;
+  });
+  ag.catch(() => {});
+  let ilk = null;
+  if (navigator.onLine !== false) {
+    ilk = await Promise.race([
+      ag.catch(() => null),
+      new Promise(r => setTimeout(() => r(null), BEKLE_MS))
+    ]);
+    if (ilk && ilk.status < 500) return ilk;
+  }
+  return (await onbellekten(e.request, isDoc)) || ilk || ag;
+}
