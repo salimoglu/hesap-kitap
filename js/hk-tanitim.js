@@ -62,8 +62,10 @@ var HK_TANITIM = (function () {
       ozet:
         "Arac giderlerinizi (yakit, sigorta, bakim, vergi) ve arac bilgilerinizi takip edin. Yillik maliyet ozetini gorun.",
       ipuclari: [
-        "Her arac icin plaka ve model bilgisi ekleyerek ayri takip yapin.",
-        "Giderleri ilgili kategorilerden veya bu modulden kaydedebilirsiniz.",
+        "Km, bakim, muayene, sigorta veya kaskoya dokunup yenisini girin. Odediginiz tutari da yazarsaniz giderlere eklenir.",
+        "Yesil nokta iyi, sari yaklasti, kirmizi gecti demektir.",
+        "+ Gider ile yakit, MTV gibi giderleri yazin. Gidere dokunarak duzeltebilir veya silebilirsiniz.",
+        "Bakim araligini (km ve ay) Araci duzenle icinden degistirin.",
       ],
     },
     kredi: {

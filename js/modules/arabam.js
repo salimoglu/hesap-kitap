@@ -1,16 +1,13 @@
 /* arabam.js — Araç takibi + araç giderleri */
 var ArabamModule = (function () {
   var $ = function (id) { return document.getElementById(id); };
-  function bugunStr() {
-    var d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
 
   var GIDER_KALEMLER = [
     { key: "yakit", label: "Yakıt" },
     { key: "bakim", label: "Bakım & onarım" },
     { key: "sigorta", label: "Sigorta (Trafik)" },
     { key: "kasko", label: "Kasko" },
+    { key: "muayene", label: "Muayene" },
     { key: "mtv", label: "MTV" },
     { key: "lastik", label: "Lastik" },
     { key: "otopark", label: "Otopark / HGS / köprü" },
@@ -48,52 +45,116 @@ var ArabamModule = (function () {
     return u;
   })();
 
-  var _araclar = [];
-  var _aktifAracId = null;
-  var _detayBackdropDown = false;
-  var _detayModalGuardUntil = 0;
-  var _aracModalKoruma = 0;
-  var _acikTakipTip = null;
-
-  var BELGE_TIPLER = [
-    { key: "bakim", label: "Bakım", chip: "Bakım", yardim: "Yapılan bakımın tarihini ve o andaki km’yi girin." },
-    { key: "muayene", label: "Muayene", chip: "Muayene", yardim: "Yeni muayene geçerlilik bitiş tarihini girin (genelde 1–2 yıl sonrası)." },
-    { key: "sigorta", label: "Trafik sigortası", chip: "Sigorta", yardim: "Yeni trafik sigortası bitiş tarihini girin." },
-    { key: "kasko", label: "Kasko", chip: "Kasko", yardim: "Yeni kasko poliçesi bitiş tarihini girin (isteğe bağlı)." },
-    { key: "km", label: "Km güncelleme", chip: "Km", yardim: "Aracın güncel kilometresini girin." }
+  /* alan: bitiş tarihinin araçtaki yeri; uzat: formdaki kısa yol yılları */
+  var TAKIPLER = [
+    { tip: "km", ad: "Km" },
+    { tip: "bakim", ad: "Bakım" },
+    { tip: "muayene", ad: "Muayene", alan: "muayeneTarih", uzat: [1, 2] },
+    { tip: "sigorta", ad: "Trafik sigortası", alan: "sigortaTarih", uzat: [1] },
+    { tip: "kasko", ad: "Kasko", alan: "kaskoTarih", uzat: [1] }
   ];
 
-  function belgeTipLabel(key) {
-    var f = BELGE_TIPLER.find(function (x) { return x.key === key; });
+  var _araclar = [];
+  var _uid = null, _nesil = 0;
+  /* Ekranda açık duranlar; yeniden çizimde korunur */
+  var _acik = {}, _acikYil = {}, _tumGider = {};
+  /* Açık form: {tur: "gider" | "takip" | "arac", aid, id, tip, emoji} */
+  var _form = null, _modalKoruma = 0, _arkaBasildi = false;
+
+  function takipBul(tip) { return TAKIPLER.find(function (x) { return x.tip === tip; }); }
+  function aracBul(id) { return _araclar.find(function (a) { return a.id === id; }); }
+  function aracAdi(a) { return ((a.marka || "") + " " + (a.model || "")).trim() || tipLabel(a.aracTip); }
+  function sirali() {
+    return _araclar.slice().sort(function (a, b) { return (a.plaka || "").localeCompare(b.plaka || "", "tr"); });
+  }
+  function bugunStr() { return ymdFromDate(new Date()); }
+
+  function mp(n) {
+    return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function muid() {
+    return "ar" + Date.now() + "_" + Math.random().toString(36).substr(2, 5);
+  }
+
+  function mTarih(t) {
+    if (!t) return "—";
+    var p = t.split("-");
+    return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : t;
+  }
+
+  function kalemLabel(key) {
+    var f = GIDER_KALEMLER.find(function (x) { return x.key === key; });
     return f ? f.label : key || "—";
   }
 
-  function durumRozetMetni(opts) {
-    var gun = opts.gun;
-    var km = opts.km;
-    var varMi = (gun !== null && gun !== undefined) || (km !== null && km !== undefined);
-    if (!varMi) return { sinif: "ar-durum--bos", metin: "—" };
-    if ((gun !== null && gun !== undefined && gun < 0) || (km !== null && km !== undefined && km < 0)) {
-      return { sinif: "ar-durum--gec", metin: "Geçti" };
-    }
-    if ((gun !== null && gun !== undefined && gun <= 30) || (km !== null && km !== undefined && km <= 1000)) {
-      return { sinif: "ar-durum--yakin", metin: "Yakın" };
-    }
-    return { sinif: "ar-durum--ok", metin: "İyi" };
+  function tipLabel(key) {
+    var f = ARAC_TIPLER.find(function (x) { return x.key === key; });
+    return f ? f.label : "Otomobil";
   }
 
-  function kalanGunMetni(gun) {
-    if (gun === null || gun === undefined) return "—";
-    if (gun < 0) return Math.abs(gun) + "g geçti";
-    if (gun === 0) return "Bugün";
-    return gun + " gün";
+  function tipVarsayilanEmoji(key) {
+    var f = ARAC_TIPLER.find(function (x) { return x.key === key; });
+    return f ? f.emoji : "🚗";
   }
 
-  function kalanKmMetni(km) {
-    if (km === null || km === undefined) return "—";
-    if (km < 0) return Math.abs(km).toLocaleString("tr-TR") + " km geçti";
-    if (km === 0) return "Doldu";
-    return km.toLocaleString("tr-TR") + " km";
+  function aracEmojiGoster(a) {
+    if (!a) return "🚗";
+    var e = a.aracEmoji;
+    if (e && String(e).trim()) return String(e).trim().slice(0, 12);
+    return tipVarsayilanEmoji(a.aracTip || "otomobil");
+  }
+
+  function parseYmd(str) {
+    if (!str || typeof str !== "string") return null;
+    var p = str.split("-");
+    if (p.length !== 3) return null;
+    var y = parseInt(p[0], 10);
+    var m = parseInt(p[1], 10) - 1;
+    var d = parseInt(p[2], 10);
+    if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+    return new Date(y, m, d);
+  }
+
+  function ymdFromDate(d) {
+    if (!d || isNaN(d.getTime())) return "";
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  /** Bitiş tarihine kalan gün (negatif = süresi geçmiş). */
+  function gunKaldi(tarihStr) {
+    var hedef = parseYmd(tarihStr);
+    if (!hedef) return null;
+    var bugun = new Date();
+    bugun.setHours(0, 0, 0, 0);
+    hedef.setHours(0, 0, 0, 0);
+    return Math.round((hedef - bugun) / 86400000);
+  }
+
+  function bakimSonrakiKm(a) {
+    if (!a) return null;
+    var son = Number(a.bakimSonKm);
+    var per = Number(a.bakimPeriyodKm);
+    if (isNaN(per) || per <= 0) per = 10000;
+    if (isNaN(son) || son < 0) return null;
+    return son + per;
+  }
+
+  function bakimSonrakiTarih(a) {
+    if (!a || !a.bakimSonTarih) return null;
+    var d = parseYmd(a.bakimSonTarih);
+    if (!d) return null;
+    var ay = Number(a.bakimPeriyodAy);
+    if (isNaN(ay) || ay <= 0) ay = 12;
+    var hedef = new Date(d.getFullYear(), d.getMonth() + ay, d.getDate());
+    return ymdFromDate(hedef);
+  }
+
+  function kmKaldiBakim(a) {
+    var hedef = bakimSonrakiKm(a);
+    var guncel = Number(a.guncelKm);
+    if (hedef === null || isNaN(guncel) || guncel < 0) return null;
+    return Math.round(hedef - guncel);
   }
 
   function aracNormalize(a) {
@@ -177,45 +238,6 @@ var ArabamModule = (function () {
     return mTarih(r.tarih || r.olusturma);
   }
 
-  function miniChipHtml(lbl, gun, km) {
-    var sinif = "";
-    var txt = lbl;
-    if (km !== undefined && km !== null) {
-      sinif = durumSinifiKm(km);
-      if (km < 0) txt += " " + Math.abs(km).toLocaleString("tr-TR") + " km geç";
-      else if (km <= 1000) txt += " " + km.toLocaleString("tr-TR") + " km";
-      else return "";
-    } else if (gun !== null && gun !== undefined) {
-      sinif = durumSinifiGun(gun);
-      if (gun < 0) txt += " " + Math.abs(gun) + "g geç";
-      else if (gun <= 30) txt += " " + gun + "g";
-      else return "";
-    } else return "";
-    return '<span class="ar-mini-chip ' + sinif + '">' + txt + "</span>";
-  }
-
-  function arKartBelgeOzetHtml(a) {
-    aracNormalize(a);
-    var hat = aracHatirlatmalar(a);
-    var acil = [];
-    hat.forEach(function (x) {
-      var c = x.km !== undefined ? miniChipHtml(x.lbl, null, x.km) : miniChipHtml(x.lbl, x.gun);
-      if (c) acil.push(c);
-    });
-    var h = "";
-    if (acil.length) {
-      h += '<div class="ar-kart-belge-chips">' + acil.slice(0, 3).join("") + "</div>";
-    }
-    var parcalar = [];
-    var gKm = Number(a.guncelKm);
-    if (!isNaN(gKm) && gKm > 0) parcalar.push(gKm.toLocaleString("tr-TR") + " km");
-    if (a.muayeneTarih) parcalar.push("Muayene " + mTarih(a.muayeneTarih));
-    else if (a.sigortaTarih) parcalar.push("Sigorta " + mTarih(a.sigortaTarih));
-    else if (a.bakimSonTarih) parcalar.push("Son bakım " + mTarih(a.bakimSonTarih));
-    if (parcalar.length) h += '<div class="ar-kart-belge-info">' + parcalar.join(" · ") + "</div>";
-    return h;
-  }
-
   function belgeAnlikYenile(a) {
     if (!a) return;
     var bakim = tipBelgeGecmisListesi(a, "bakim")[0];
@@ -234,7 +256,9 @@ var ArabamModule = (function () {
     a.kaskoTarih = kasko ? (kasko.bitis || kasko.tarih || "") : "";
     var kmKayit = tipBelgeGecmisListesi(a, "km")[0];
     if (kmKayit && kmKayit.km !== "" && kmKayit.km != null && !isNaN(Number(kmKayit.km))) {
-      a.guncelKm = Number(kmKayit.km);
+      /* Son km kaydından sonra daha yüksek km ile bakım girildiyse o geçerlidir */
+      var sonra = bakim && (bakim.olusturma || "") >= (kmKayit.olusturma || "");
+      a.guncelKm = Math.max(Number(kmKayit.km), sonra ? Number(a.bakimSonKm) || 0 : 0);
       return;
     }
     var enYuksek = null;
@@ -251,272 +275,10 @@ var ArabamModule = (function () {
     list.sort(function (x, y) {
       var dx = x.olusturma || x.tarih || x.bitis || "";
       var dy = y.olusturma || y.tarih || y.bitis || "";
-      return dy.localeCompare(dx);
+      /* Aynı gün girilenlerde numarası büyük olan yenidir */
+      return dy.localeCompare(dx) || String(y.id).localeCompare(String(x.id));
     });
     return list;
-  }
-
-  function tipBelgeGecmisHtml(a, tip, inline) {
-    var list = tipBelgeGecmisListesi(a, tip);
-    var h = '<details class="ar-kart-gecmis' + (inline ? " ar-kart-gecmis--inline" : "") + '">';
-    h += '<summary class="ar-kart-gecmis-baslik">Geçmiş';
-    if (list.length) h += ' <span class="ar-gecmis-adet">' + list.length + "</span>";
-    h += "</summary>";
-    if (!list.length) {
-      h += '<div class="ar-kart-gecmis-bos">Bu kart için kayıt yok</div>';
-    } else {
-      h += '<div class="ar-gecmis-liste">';
-      list.slice(0, 8).forEach(function (r) {
-        h += '<div class="ar-gecmis-satir" data-gid="' + r.id + '">';
-        h += '<span class="ar-gecmis-metin">' + belgeGecmisSatirMetni(r) + "</span>";
-        h += '<button type="button" class="ar-gecmis-sil row-action-btn sil" data-gid="' + r.id + '" title="Sil">&#10005;</button>';
-        h += "</div>";
-      });
-      if (list.length > 8) h += '<div class="ar-gecmis-fazla">+' + (list.length - 8) + "</div>";
-      h += "</div>";
-    }
-    h += "</details>";
-    return h;
-  }
-
-  function takipFormHtml(tip, a) {
-    var bugun = bugunStr();
-    var gKm = a && a.guncelKm != null && a.guncelKm !== "" ? String(a.guncelKm) : "";
-    var baslikMap = { km: "Km", bakim: "Bakım", muayene: "Muayene", sigorta: "Sigorta", kasko: "Kasko" };
-    var h = '<div class="ar-takip-form ar-takip-form--yerinde" data-tip="' + tip + '">';
-    h += '<span class="ar-takip-dot" aria-hidden="true"></span>';
-    h += '<div class="ar-takip-metin">';
-    h += '<span class="ar-takip-ad">' + (baslikMap[tip] || belgeTipLabel(tip)) + "</span>";
-    if (tip === "bakim") {
-      h += '<div class="ar-takip-edit-cift">';
-      h += '<input type="date" class="field-input ar-tf-tarih ar-tf-yerinde" value="' + bugun + '" aria-label="Bakım tarihi"/>';
-      h += '<input type="number" class="field-input ar-tf-km ar-tf-yerinde" value="' + gKm + '" placeholder="Km" min="0" step="1" inputmode="numeric" aria-label="Bakım km"/>';
-      h += "</div>";
-    } else if (tip === "km") {
-      h += '<input type="number" class="field-input ar-tf-km ar-tf-yerinde" value="' + gKm + '" placeholder="Güncel km" min="0" step="1" inputmode="numeric" aria-label="Güncel km"/>';
-    } else {
-      var mevcut =
-        tip === "muayene" ? (a && a.muayeneTarih) || "" :
-        tip === "sigorta" ? (a && a.sigortaTarih) || "" :
-        (a && a.kaskoTarih) || "";
-      h += '<input type="date" class="field-input ar-tf-tarih ar-tf-yerinde" value="' + mevcut + '" aria-label="Bitiş tarihi"/>';
-    }
-    h += '<div class="ar-takip-edit-ak">';
-    h += '<button type="button" class="ar-takip-kaydet" title="Kaydet" aria-label="Kaydet">✓</button>';
-    h += '<button type="button" class="ar-takip-iptal" title="Vazgeç" aria-label="Vazgeç">&#10005;</button>';
-    h += "</div></div></div>";
-    return h;
-  }
-
-  function takipKartHtml(opts, a) {
-    var rozet = opts.tip === "km"
-      ? { sinif: opts.ana && opts.ana !== "—" ? "ar-durum--ok" : "ar-durum--bos", metin: "" }
-      : durumRozetMetni({ gun: opts.gun, km: opts.km });
-    var acik = _acikTakipTip === opts.tip;
-    var ana = opts.ana || "—";
-    var alt = opts.alt || "";
-    var h = '<div class="ar-takip-kart ' + rozet.sinif + (acik ? " ar-takip-kart--acik" : "") + '" data-tip="' + opts.tip + '">';
-    if (acik) {
-      h += takipFormHtml(opts.tip, a);
-    } else {
-      h += '<button type="button" class="ar-takip-kart-ozet" data-tip="' + opts.tip + '" aria-expanded="false">';
-      h += '<span class="ar-takip-dot" aria-hidden="true"></span>';
-      h += '<span class="ar-takip-metin">';
-      h += '<span class="ar-takip-ad">' + opts.ad + "</span>";
-      h += '<span class="ar-takip-ana">' + ana + "</span>";
-      if (alt) h += '<span class="ar-takip-alt">' + alt + "</span>";
-      h += "</span></button>";
-    }
-    h += tipBelgeGecmisHtml(a, opts.tip, false);
-    h += "</div>";
-    return h;
-  }
-
-  function bakimMuayeneOzetHtml(a) {
-    aracNormalize(a);
-    var gKm = Number(a.guncelKm);
-    var kmB = kmKaldiBakim(a);
-    var snTar = bakimSonrakiTarih(a);
-    var gBa = gunKaldi(snTar);
-    var gMu = a.muayeneTarih ? gunKaldi(a.muayeneTarih) : null;
-    var gSi = a.sigortaTarih ? gunKaldi(a.sigortaTarih) : null;
-
-    var bakimAna = "—";
-    var bakimAlt = "";
-    if (kmB !== null) bakimAna = kalanKmMetni(kmB);
-    else if (gBa !== null) bakimAna = kalanGunMetni(gBa);
-    else if (a.bakimSonTarih) bakimAna = mTarih(a.bakimSonTarih);
-    if (kmB !== null && gBa !== null) bakimAlt = kalanGunMetni(gBa);
-    else if (a.bakimSonTarih && (kmB !== null || gBa !== null)) bakimAlt = "Son " + mTarih(a.bakimSonTarih);
-
-    var h = '<div class="ar-takip">';
-    h += '<div class="ar-takip-baslik">Takip</div>';
-    h += '<div class="ar-takip-liste">';
-    h += takipKartHtml({
-      tip: "km",
-      ad: "Km",
-      ana: !isNaN(gKm) && gKm > 0 ? gKm.toLocaleString("tr-TR") : "—"
-    }, a);
-    h += takipKartHtml({
-      tip: "bakim",
-      ad: "Bakım",
-      gun: gBa,
-      km: kmB,
-      ana: bakimAna,
-      alt: bakimAlt
-    }, a);
-    h += takipKartHtml({
-      tip: "muayene",
-      ad: "Muayene",
-      gun: gMu,
-      ana: gMu !== null ? kalanGunMetni(gMu) : "—",
-      alt: a.muayeneTarih ? mTarih(a.muayeneTarih) : ""
-    }, a);
-    h += takipKartHtml({
-      tip: "sigorta",
-      ad: "Sigorta",
-      gun: gSi,
-      ana: gSi !== null ? kalanGunMetni(gSi) : "—",
-      alt: a.sigortaTarih ? mTarih(a.sigortaTarih) : ""
-    }, a);
-    h += "</div></div>";
-    return h;
-  }
-
-  function kaskoKartHtml(a) {
-    aracNormalize(a);
-    var gKa = a.kaskoTarih ? gunKaldi(a.kaskoTarih) : null;
-    return takipKartHtml({
-      tip: "kasko",
-      ad: "Kasko",
-      gun: gKa,
-      ana: gKa !== null ? kalanGunMetni(gKa) : "—",
-      alt: a.kaskoTarih ? mTarih(a.kaskoTarih) : ""
-    }, a);
-  }
-
-  function mp(n) {
-    return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  function muid() {
-    return "ar" + Date.now() + "_" + Math.random().toString(36).substr(2, 5);
-  }
-  function mTarih(t) {
-    if (!t) return "—";
-    var p = t.split("-");
-    return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : t;
-  }
-  function kalemLabel(key) {
-    var f = GIDER_KALEMLER.find(function (x) { return x.key === key; });
-    return f ? f.label : key || "—";
-  }
-
-  function tipLabel(key) {
-    var f = ARAC_TIPLER.find(function (x) { return x.key === key; });
-    return f ? f.label : "Otomobil";
-  }
-
-  function tipVarsayilanEmoji(key) {
-    var f = ARAC_TIPLER.find(function (x) { return x.key === key; });
-    return f ? f.emoji : "🚗";
-  }
-
-  function aracEmojiGoster(a) {
-    if (!a) return "🚗";
-    var e = a.aracEmoji;
-    if (e && String(e).trim()) return String(e).trim().slice(0, 12);
-    return tipVarsayilanEmoji(a.aracTip || "otomobil");
-  }
-
-  function parseYmd(str) {
-    if (!str || typeof str !== "string") return null;
-    var p = str.split("-");
-    if (p.length !== 3) return null;
-    var y = parseInt(p[0], 10);
-    var m = parseInt(p[1], 10) - 1;
-    var d = parseInt(p[2], 10);
-    if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
-    return new Date(y, m, d);
-  }
-
-  function ymdFromDate(d) {
-    if (!d || isNaN(d.getTime())) return "";
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-
-  /** Bitiş tarihine kalan gün (negatif = süresi geçmiş). */
-  function gunKaldi(tarihStr) {
-    var hedef = parseYmd(tarihStr);
-    if (!hedef) return null;
-    var bugun = new Date();
-    bugun.setHours(0, 0, 0, 0);
-    hedef.setHours(0, 0, 0, 0);
-    return Math.round((hedef - bugun) / 86400000);
-  }
-
-  function durumSinifiGun(gun) {
-    if (gun === null || gun === undefined) return "";
-    if (gun < 0) return "ar-durum--gec";
-    if (gun <= 30) return "ar-durum--yakin";
-    return "ar-durum--ok";
-  }
-
-  function durumSinifiKm(km) {
-    if (km === null || km === undefined) return "";
-    if (km < 0) return "ar-durum--gec";
-    if (km <= 1000) return "ar-durum--yakin";
-    return "ar-durum--ok";
-  }
-
-  function bakimSonrakiKm(a) {
-    if (!a) return null;
-    var son = Number(a.bakimSonKm);
-    var per = Number(a.bakimPeriyodKm);
-    if (isNaN(per) || per <= 0) per = 10000;
-    if (isNaN(son) || son < 0) return null;
-    return son + per;
-  }
-
-  function bakimSonrakiTarih(a) {
-    if (!a || !a.bakimSonTarih) return null;
-    var d = parseYmd(a.bakimSonTarih);
-    if (!d) return null;
-    var ay = Number(a.bakimPeriyodAy);
-    if (isNaN(ay) || ay <= 0) ay = 12;
-    var hedef = new Date(d.getFullYear(), d.getMonth() + ay, d.getDate());
-    return ymdFromDate(hedef);
-  }
-
-  function kmKaldiBakim(a) {
-    var hedef = bakimSonrakiKm(a);
-    var guncel = Number(a.guncelKm);
-    if (hedef === null || isNaN(guncel) || guncel < 0) return null;
-    return Math.round(hedef - guncel);
-  }
-
-  function aracHatirlatmalar(a) {
-    var list = [];
-    var gMu = gunKaldi(a.muayeneTarih);
-    if (gMu !== null) list.push({ tip: "muayene", gun: gMu, lbl: "Muayene" });
-    var gSi = gunKaldi(a.sigortaTarih);
-    if (gSi !== null) list.push({ tip: "sigorta", gun: gSi, lbl: "Sigorta" });
-    var gKa = gunKaldi(a.kaskoTarih);
-    if (gKa !== null) list.push({ tip: "kasko", gun: gKa, lbl: "Kasko" });
-    var kmB = kmKaldiBakim(a);
-    if (kmB !== null) list.push({ tip: "bakim-km", km: kmB, lbl: "Bakım" });
-    var gBa = gunKaldi(bakimSonrakiTarih(a));
-    if (gBa !== null && kmB === null) list.push({ tip: "bakim-tarih", gun: gBa, lbl: "Bakım" });
-    return list;
-  }
-
-
-  function syncAracEmojiUI() {
-    var hid = $("ar-inp-emoji");
-    if (!hid) return;
-    var cur = hid.value.trim();
-    document.querySelectorAll(".ar-emoji-btn").forEach(function (b) {
-      b.classList.toggle("selected", b.textContent.trim() === cur);
-    });
   }
 
   /** Gider tarihinden takvim yılı (YYYY-MM-DD); yoksa "_" */
@@ -524,14 +286,6 @@ var ArabamModule = (function () {
     if (!tarih || typeof tarih !== "string") return "_";
     var m = tarih.match(/^(\d{4})/);
     return m ? m[1] : "_";
-  }
-
-  function aracToplamYil(arac, yil) {
-    if (!arac || !arac.giderler || !arac.giderler.length) return 0;
-    var y = String(yil);
-    return arac.giderler.reduce(function (s, g) {
-      return giderYilStr(g.tarih) === y ? s + (Number(g.tutar) || 0) : s;
-    }, 0);
   }
 
   function buguneKadarYilGunSayisi(yilStr) {
@@ -543,69 +297,92 @@ var ArabamModule = (function () {
     return Math.max(1, Math.round((bugun - ilk) / 86400000) + 1);
   }
 
-  function aracYillikOzet(arac) {
-    var by = {};
-    if (!arac || !arac.giderler || !arac.giderler.length) return [];
-    arac.giderler.forEach(function (g) {
-      var y = giderYilStr(g.tarih);
-      if (!by[y]) by[y] = { yil: y, toplam: 0, adet: 0 };
-      by[y].toplam += Number(g.tutar) || 0;
-      by[y].adet += 1;
-    });
-    return Object.values(by).sort(function (x, y) {
-      if (x.yil === "_") return 1;
-      if (y.yil === "_") return -1;
-      return String(y.yil).localeCompare(String(x.yil));
+  /* —— Hesap —— */
+  function kmYaz(n) { return Number(n).toLocaleString("tr-TR") + " km"; }
+  function kalanYaz(n, birim) {
+    if (n === 0) return birim === "gün" ? "Bugün" : "Doldu";
+    return Math.abs(n).toLocaleString("tr-TR") + " " + birim + (n < 0 ? " geçti" : " kaldı");
+  }
+  /** 2 geçti, 1 yaklaştı, 0 iyi, -1 bilinmiyor */
+  function seviye(kalan, esik) {
+    if (kalan === null) return -1;
+    return kalan < 0 ? 2 : kalan <= esik ? 1 : 0;
+  }
+
+  /** Takip satırları: ana (kalan), alt (hedef) ve seviye. */
+  function takipDurumlari(a) {
+    return TAKIPLER.map(function (t) {
+      var s = { tip: t.tip, ad: t.ad, ana: "", alt: "", seviye: -1 };
+      if (t.tip === "km") {
+        if (Number(a.guncelKm) > 0) s.ana = kmYaz(a.guncelKm);
+      } else if (t.tip === "bakim") {
+        var tarih = bakimSonrakiTarih(a), gun = gunKaldi(tarih);
+        var hedefKm = a.bakimSonKm === "" || a.bakimSonKm == null ? null : bakimSonrakiKm(a);
+        var km = hedefKm === null || !(Number(a.guncelKm) > 0) ? null : kmKaldiBakim(a);
+        var sg = seviye(gun, 30), sk = seviye(km, 1000);
+        s.seviye = Math.max(sg, sk);
+        /* Hangisi daha acilse o yazılır */
+        if (s.seviye >= 0) s.ana = sk >= sg ? kalanYaz(km, "km") : kalanYaz(gun, "gün");
+        s.alt = [hedefKm === null ? "" : kmYaz(hedefKm), tarih ? mTarih(tarih) : ""].filter(Boolean).join(" veya ");
+      } else {
+        var kalan = gunKaldi(a[t.alan]);
+        s.seviye = seviye(kalan, 30);
+        if (kalan !== null) { s.ana = kalanYaz(kalan, "gün"); s.alt = mTarih(a[t.alan]); }
+      }
+      return s;
     });
   }
 
-  function yillikOzetHtml(arac) {
-    var yilSimdi = String(new Date().getFullYear());
-    var satirlar = aracYillikOzet(arac);
-    if (!satirlar.length) return "";
-    var buYilKayit = satirlar.find(function (r) { return r.yil === yilSimdi; });
-    var buYilToplam = buYilKayit ? buYilKayit.toplam : 0;
-    var gun = buguneKadarYilGunSayisi(yilSimdi);
-    var ort = gun > 0 ? buYilToplam / gun : 0;
-    var h = '<div class="ar-yil-ozet-kompakt">';
-    h += '<div class="ar-yil-kompakt-ana">';
-    h += '<span class="ar-yil-kompakt-l">Bu yıl</span>';
-    h += '<span class="ar-yil-kompakt-v">' + mp(buYilToplam) + " TL</span>";
-    h += '<span class="ar-yil-kompakt-ort">' + mp(ort) + " TL/gün</span>";
-    h += "</div>";
-    if (satirlar.length > 1) {
-      h += '<details class="ar-yil-daha"><summary>Diğer yıllar</summary><div class="ar-yil-grid">';
-      satirlar.forEach(function (r) {
-        if (r.yil === yilSimdi) return;
-        var yEtiket = r.yil === "_" ? "Tarih eksik" : r.yil;
-        h += '<div class="ar-yil-kart">';
-        h += '<div class="ar-yil-y">' + yEtiket + "</div>";
-        h += '<div class="ar-yil-t">' + mp(r.toplam) + " TL</div>";
-        h += '<div class="ar-yil-n">' + r.adet + " kayıt</div>";
-        h += "</div>";
+  function giderOzeti(araclar) {
+    var yil = String(new Date().getFullYear()), o = { toplam: 0, buYil: 0, yillar: {} };
+    araclar.forEach(function (a) {
+      a.giderler.forEach(function (g) {
+        var t = Number(g.tutar) || 0, y = giderYilStr(g.tarih);
+        var k = o.yillar[y] || (o.yillar[y] = { yil: y, toplam: 0, kalemler: {} });
+        o.toplam += t;
+        if (y === yil) o.buYil += t;
+        k.toplam += t;
+        k.kalemler[g.kalem] = (k.kalemler[g.kalem] || 0) + t;
       });
-      h += "</div></details>";
-    }
-    h += "</div>";
-    return h;
+    });
+    return o;
   }
 
+  /** 1.500,50 / 1500.5 / 1.500 — Türkçe tutar yazımı. */
+  function tutarOku(v) {
+    var s = String(v || "").replace(/\s/g, "");
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
+    else if (s.indexOf(",") >= 0) s = s.replace(/,/g, "");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    var n = Number(s);
+    return isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  }
+  function kmOku(v) {
+    var s = String(v || "").replace(/\D/g, "");
+    return s ? Number(s) : "";
+  }
+
+  /* —— Bulut —— */
   async function fbYukle() {
-    if (typeof window._fbDb === "undefined" || !window._fbDb) {
-      return;
-    }
+    if (!window._fbDb) return;
+    var uid = hkYerelUid(), nesil = ++_nesil;
     try {
       var v = await fbRtdbOku("arabam");
+      /* Beklerken kayıt yapıldıysa eski liste üstüne yazılmaz */
+      if (nesil !== _nesil) return;
       _araclar = v ? Object.values(v) : [];
       _araclar.forEach(aracNormalize);
     } catch (e) {
-      _araclar = [];
+      /* Okunamazsa eldeki kayıtlar kalır; başka hesabınki kalmaz */
+      if (nesil === _nesil && uid !== _uid) _araclar = [];
       console.error("[Arabam] yukle", (e && e.code) || e.message || e);
     }
+    _uid = uid;
   }
 
   async function fbKaydet() {
-    if (typeof window._fbDb === "undefined" || !window._fbDb) return;
+    _nesil++;
+    if (!window._fbDb) return;
     try {
       var obj = {};
       _araclar.forEach(function (a) { obj[a.id] = a; });
@@ -614,604 +391,355 @@ var ArabamModule = (function () {
       console.error("[Arabam] kaydet", e);
     }
   }
-
-  function aracBul(id) {
-    return _araclar.find(function (a) { return a.id === id; });
+  function kaydetVeCiz() {
+    render();
+    return fbKaydet();
   }
 
-  function aracToplam(a) {
-    if (!a || !a.giderler || !a.giderler.length) return 0;
-    return a.giderler.reduce(function (s, g) { return s + (Number(g.tutar) || 0); }, 0);
+  /* —— Ekran —— */
+  function takipHtml(a) {
+    return '<div class="ar-takip">' + takipDurumlari(a).map(function (s) {
+      return '<button type="button" class="ar-satir" data-is="takip" data-arac="' + hkEsc(a.id) + '" data-tip="' + s.tip + '">' +
+        '<i class="bk-nokta ar-s' + s.seviye + '"></i><span class="bk-kalem-ad"><b>' + s.ad + "</b>" + (s.alt ? "<span>" + hkEsc(s.alt) + "</span>" : "") + "</span>" +
+        '<span class="ar-kalan ar-s' + s.seviye + (s.ana ? "" : " ar-yok") + '">' + (s.ana || "+ Gir") + "</span></button>";
+    }).join("") + "</div>";
   }
 
-  function ozetToplamTumu() {
-    return _araclar.reduce(function (s, a) { return s + aracToplam(a); }, 0);
+  function giderlerHtml(a, cokArac) {
+    var id = hkEsc(a.id);
+    var h = '<div class="ar-gider"><div class="bk-kutu-bas"><h3>Giderler' +
+      (cokArac ? ' <span class="ar-gider-not">bu yıl ' + mp(giderOzeti([a]).buYil) + " TL</span>" : "") + "</h3>";
+    if (cokArac) h += '<button type="button" class="bk-link" data-is="gider" data-arac="' + id + '">+ Gider</button>';
+    h += "</div>";
+    if (!a.giderler.length) return h + '<p class="bk-not">Henüz gider yok.</p></div>';
+    var liste = a.giderler.slice().sort(function (x, y) {
+      return (y.tarih || "").localeCompare(x.tarih || "") || String(y.id).localeCompare(String(x.id));
+    });
+    var gorunen = _tumGider[a.id] ? liste : liste.slice(0, 5);
+    h += gorunen.map(function (g) {
+      return '<button type="button" class="bk-kayit" data-is="gider" data-arac="' + id + '" data-id="' + hkEsc(g.id) + '" title="Düzenle">' +
+        '<span class="bk-kayit-tarih">' + hkEsc(mTarih(g.tarih)) + '</span><span class="bk-kayit-ad">' + hkEsc(kalemLabel(g.kalem)) +
+        (g.aciklama ? ' <span class="ar-gider-not">' + hkEsc(g.aciklama) + "</span>" : "") + "</span><b>" + mp(g.tutar) + "</b></button>";
+    }).join("");
+    if (liste.length > gorunen.length) {
+      h += '<button type="button" class="bk-daha" data-is="tumu" data-arac="' + id + '">Tümünü göster (' + liste.length + ")</button>";
+    }
+    return h + yillarHtml(a) + "</div>";
+  }
+
+  function yillarHtml(a) {
+    var yillar = giderOzeti([a]).yillar;
+    var liste = Object.keys(yillar).sort(function (x, y) { return x === "_" ? 1 : y === "_" ? -1 : y.localeCompare(x); })
+      .map(function (y) { return yillar[y]; });
+    var enCok = Math.max.apply(null, liste.map(function (y) { return y.toplam; }));
+    return '<div class="bk-kutu-bas ar-yil-bas"><h3>Yıllara göre</h3></div>' + liste.map(function (y) {
+      var key = a.id + "|" + y.yil;
+      return '<details class="bk-donem ar-yil" data-yil="' + hkEsc(key) + '"' + (_acikYil[key] ? " open" : "") + "><summary><span>" +
+        (y.yil === "_" ? "Tarihsiz" : y.yil) + '</span><span class="bk-donem-cubuk" aria-hidden="true"><i style="width:' +
+        (enCok > 0 ? Math.round(y.toplam / enCok * 100) : 0) + '%"></i></span><span>' + mp(y.toplam) + '</span></summary><div class="bk-donem-ic">' +
+        Object.keys(y.kalemler).sort(function (p, q) { return y.kalemler[q] - y.kalemler[p]; }).map(function (k) {
+          return '<div class="bk-donem-satir"><span>' + hkEsc(kalemLabel(k)) + "</span><b>" + mp(y.kalemler[k]) + "</b></div>";
+        }).join("") + "</div></details>";
+    }).join("");
+  }
+
+  function aracHtml(a, cokArac) {
+    var bas = '<span class="ar-emoji" aria-hidden="true">' + hkEsc(aracEmojiGoster(a)) + '</span><span class="bk-kalem-ad"><b>' +
+      hkEsc(a.plaka || "—") + "</b><span>" + hkEsc(aracAdi(a)) + "</span></span>";
+    var ic = '<div class="ar-ic">' + takipHtml(a) + giderlerHtml(a, cokArac) + "</div>";
+    var duzenle = '<button type="button" class="bk-link" data-is="arac" data-arac="' + hkEsc(a.id) + '">Aracı düzenle</button>';
+    if (!cokArac) return '<section class="bk-kutu"><div class="ar-bas">' + bas + duzenle + "</div>" + ic + "</section>";
+    var acil = takipDurumlari(a).filter(function (s) { return s.seviye > 0; }).sort(function (x, y) { return y.seviye - x.seviye; });
+    if (acil.length) {
+      bas += '<span class="ar-kalan ar-s' + acil[0].seviye + '"><small>' + acil[0].ad + (acil.length > 1 ? " +" + (acil.length - 1) : "") +
+        "</small>" + acil[0].ana + "</span>";
+    }
+    return '<details class="bk-kutu" data-arac="' + hkEsc(a.id) + '"' + (_acik[a.id] ? " open" : "") + '><summary class="ar-bas">' + bas +
+      "</summary>" + ic + '<div class="ar-alt">' + duzenle + "</div></details>";
+  }
+
+  function ekranHtml() {
+    if (!_araclar.length) {
+      return '<section class="bk-kutu ar-bos"><span aria-hidden="true">🚗</span><p>Muayene, sigorta, bakım ve giderleri takip etmek için aracınızı ekleyin.</p>' +
+        '<button type="button" class="btn-primary" data-is="arac">+ Araç ekle</button></section>';
+    }
+    var o = giderOzeti(_araclar), cok = _araclar.length > 1;
+    var gun = buguneKadarYilGunSayisi(new Date().getFullYear());
+    return '<section class="bk-kutu bk-ozet"><div class="bk-ozet-ust"><div><div class="bk-ozet-l">Bu yılki gider</div><div class="bk-ozet-t">' +
+      mp(o.buYil) + ' TL</div><div class="bk-ozet-l">Günde ' + mp(o.buYil / gun) + " TL · Toplam " + mp(o.toplam) + " TL</div></div>" +
+      '<div class="bk-ozet-btn"><button type="button" class="btn-primary" data-is="gider">+ Gider</button>' +
+      '<button type="button" class="btn-secondary" data-is="arac">+ Araç</button></div></div></section>' +
+      sirali().map(function (a) { return aracHtml(a, cok); }).join("");
   }
 
   function render() {
     var c = $("arabam-container");
     if (!c) return;
+    if (!$("ar-ekran")) {
+      c.innerHTML = '<div class="bk-wrap" id="ar-ekran"></div>' +
+        '<div class="bk-modal-overlay hidden" id="ar-modal"><div class="modal-box modal-sm" role="dialog" aria-labelledby="ar-modal-baslik">' +
+        '<div class="modal-header"><h2 class="modal-title" id="ar-modal-baslik"></h2>' +
+        '<button type="button" class="modal-close" data-is="kapat" aria-label="Kapat">&#10005;</button></div>' +
+        '<div class="modal-body" id="ar-modal-ic"></div><div class="modal-footer">' +
+        '<button type="button" class="btn-danger" id="ar-sil" data-is="sil">Sil</button>' +
+        '<button type="button" class="btn-secondary" data-is="kapat">İptal</button>' +
+        '<button type="button" class="btn-primary" data-is="kaydet">Kaydet</button></div></div></div>';
+      bagla(c);
+    }
+    var e = $("ar-ekran"), ust = e.scrollTop;
+    e.innerHTML = ekranHtml();
+    e.scrollTop = ust;
+  }
 
-    var geriDetayId = _aktifAracId;
-    var detayModalEl = $("ar-detay-modal");
-    var detayAcikMi = !!(geriDetayId && detayModalEl && !detayModalEl.classList.contains("hidden"));
+  /* —— Formlar —— */
+  function alan(id, etiket, ic) {
+    return '<div class="field-group"><label class="field-label" for="' + id + '">' + etiket + "</label>" + ic + "</div>";
+  }
+  function girdi(id, deger, ek) {
+    return '<input id="' + id + '" class="field-input" value="' + hkEsc(deger) + '" autocomplete="off" ' + ek + "/>";
+  }
+  function secim(id, liste, secili) {
+    return '<select id="' + id + '" class="field-select">' + liste.map(function (x) {
+      return '<option value="' + hkEsc(x.key) + '"' + (x.key === secili ? " selected" : "") + ">" + hkEsc(x.label) + "</option>";
+    }).join("") + "</select>";
+  }
+  var TUTAR = 'type="text" inputmode="decimal" placeholder="0,00"', SAYI = 'type="text" inputmode="numeric"';
 
-    var topGenel = ozetToplamTumu();
-    var bugun = bugunStr();
-    var yBu = String(new Date().getFullYear());
+  function giderFormu(f) {
+    var a = aracBul(f.aid), g = f.id && a.giderler.find(function (x) { return x.id === f.id; });
+    var h = "";
+    if (_araclar.length > 1) {
+      h += alan("ar-f-arac", "Araç", secim("ar-f-arac", sirali().map(function (x) { return { key: x.id, label: x.plaka + " · " + aracAdi(x) }; }), f.aid));
+    }
+    h += '<div class="tk-cift">' + alan("ar-f-tutar", "Tutar (TL)", girdi("ar-f-tutar", g ? String(g.tutar).replace(".", ",") : "", TUTAR)) +
+      alan("ar-f-tarih", "Tarih", girdi("ar-f-tarih", g ? g.tarih : bugunStr(), 'type="date"')) + "</div>";
+    h += alan("ar-f-kalem", "Tür", secim("ar-f-kalem", GIDER_KALEMLER, g ? g.kalem : "yakit"));
+    h += alan("ar-f-not", "Not", girdi("ar-f-not", g ? g.aciklama || "" : "", 'type="text" maxlength="120" placeholder="İsteğe bağlı"'));
+    return { baslik: g ? "Gideri düzenle" : "Gider ekle", ic: h, sil: !!g, odak: g ? "" : "ar-f-tutar" };
+  }
 
-    var h = '<div class="ar-wrap">';
-    h += '<div class="ar-header">';
-    h += '<div class="ar-ozet">';
-    h += '<div class="ar-oz-item"><span class="ar-oz-label">Kayıtlı araç</span><span class="ar-oz-val">' + _araclar.length + "</span></div>";
-    h += '<div class="ar-oz-item ar-oz-item--vurgu"><span class="ar-oz-label">Toplam gider</span><span class="ar-oz-val ar-oz-val--tl">' + mp(topGenel) + " TL</span></div>";
-    h += "</div>";
-    h += '<button type="button" class="ar-ekle-btn" id="ar-arac-ekle-btn">+ Araç ekle</button>';
-    h += "</div>";
+  /** Süresi dolmamışsa eski bitişten, dolmuşsa bugünden uzatır. */
+  function uzatilmis(a, t, yil) {
+    var bugun = bugunStr(), d = parseYmd(a[t.alan] > bugun ? a[t.alan] : bugun);
+    return ymdFromDate(new Date(d.getFullYear() + yil, d.getMonth(), d.getDate()));
+  }
 
-    if (!_araclar.length) {
-      h += '<div class="ar-bos">&#128663;<br><br>Henüz araç eklenmemiş</div>';
+  function takipFormu(f) {
+    var a = aracBul(f.aid), t = takipBul(f.tip), h = "";
+    if (t.tip === "km") {
+      h += alan("ar-f-km", "Güncel km", girdi("ar-f-km", a.guncelKm, SAYI));
+    } else if (t.tip === "bakim") {
+      h += '<div class="tk-cift">' + alan("ar-f-tarih", "Bakım tarihi", girdi("ar-f-tarih", bugunStr(), 'type="date"')) +
+        alan("ar-f-km", "Bakımdaki km", girdi("ar-f-km", a.guncelKm, SAYI)) + "</div>";
     } else {
-      h += '<div class="ar-liste">';
-      _araclar.slice().sort(function (a, b) { return (a.plaka || "").localeCompare(b.plaka || "", "tr"); }).forEach(function (a) {
-        var t = aracToplam(a);
-        var tb = aracToplamYil(a, yBu);
-        h += '<div class="ar-kart" data-id="' + a.id + '" role="button" tabindex="0">';
-        h += '<div class="ar-kart-sol">';
-        h += '<div class="ar-kart-ust">';
-        h += '<span class="ar-kart-emoji" aria-hidden="true">' + aracEmojiGoster(a) + "</span>";
-        h += '<div class="ar-kart-metin">';
-        h += '<div class="ar-plaka">' + (a.plaka || "—") + "</div>";
-        h += '<div class="ar-marka-model">' +
-          [tipLabel(a.aracTip || "otomobil"), ((a.marka || "") + " " + (a.model || "")).trim()].filter(Boolean).join(" · ") +
-          "</div>";
-        h += "</div></div>";
-        h += '<div class="ar-kart-meta">';
-        var belgeOzet = arKartBelgeOzetHtml(a);
-        if (belgeOzet) h += belgeOzet;
-        h += '<div class="ar-kart-yil-satir"><span class="ar-kart-yil-l">Bu yıl</span><span class="ar-kart-yil-v">' + mp(tb) + " TL</span></div>";
-        h += "</div></div>";
-        h += '<div class="ar-kart-sag">';
-        h += '<div class="ar-kart-tutar">' + mp(t) + "</div>";
-        h += '<div class="ar-kart-tutar-lbl">TL</div>';
-        h += '<button type="button" class="ar-sil-arac-btn row-action-btn sil" data-id="' + a.id + '" title="Araç kaydını sil" aria-label="Sil">&#10005;</button>';
-        h += "</div></div>";
-      });
-      h += "</div>";
+      h += alan("ar-f-tarih", "Bitiş tarihi", girdi("ar-f-tarih", a[t.alan] || "", 'type="date"'));
+      h += '<div class="bk-isler">' + t.uzat.map(function (y) {
+        return '<button type="button" data-is="uzat" data-tarih="' + uzatilmis(a, t, y) + '">' + y + " yıl uzat</button>";
+      }).join("") + "</div>";
     }
-
-    /* Araç ekle/düzenle modal */
-    h += '<div class="bk-modal-overlay hidden" id="ar-arac-modal">';
-    h += '<div class="modal-box modal-sm ar-arac-modal-kutu">';
-    h += '<div class="modal-header"><h2 class="modal-title" id="ar-arac-modal-baslik">Araç ekle</h2>';
-    h += '<button type="button" class="modal-close" id="ar-arac-modal-kapat" aria-label="Kapat">&#10005;</button></div>';
-    h += '<div class="modal-body">';
-    h += '<input type="hidden" id="ar-arac-id" value=""/>';
-    h += '<input type="hidden" id="ar-inp-emoji" value="🚗"/>';
-    h += '<div class="ar-form-bolum"><div class="ar-form-bolum-baslik">Araç bilgisi</div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-inp-plaka">Plaka</label>';
-    h += '<input type="text" id="ar-inp-plaka" class="field-input" placeholder="34 ABC 123" maxlength="20" autocomplete="off"/></div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-inp-marka">Marka</label>';
-    h += '<input type="text" id="ar-inp-marka" class="field-input" placeholder="Örn. Toyota" maxlength="40"/></div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-inp-model">Model</label>';
-    h += '<input type="text" id="ar-inp-model" class="field-input" placeholder="Örn. Corolla" maxlength="40"/></div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-inp-tipi">Araç tipi</label>';
-    h += '<select id="ar-inp-tipi" class="field-select">';
-    ARAC_TIPLER.forEach(function (t) {
-      h += '<option value="' + t.key + '">' + t.label + "</option>";
-    });
-    h += "</select></div>";
-    h += '<div class="field-group ar-emoji-field"><label class="field-label">Emoji</label><div class="ar-emoji-grid" id="ar-emoji-grid">';
-    EMOJI_LIST.forEach(function (em) {
-      h += '<button type="button" class="ar-emoji-btn">' + em + "</button>";
-    });
-    h += "</div></div></div>";
-    h += "</div>";
-    h += '<div class="modal-footer"><button type="button" class="btn-secondary" id="ar-arac-iptal">İptal</button>';
-    h += '<button type="button" class="btn-primary" id="ar-arac-kaydet">Kaydet</button></div>';
-    h += "</div></div>";
-
-    /* Detay + giderler */
-    h += '<div class="bk-modal-overlay hidden" id="ar-detay-modal">';
-    h += '<div class="modal-box ar-detay-kutu">';
-    h += '<div class="modal-header ar-detay-head">';
-    h += '<div class="ar-detay-ust">';
-    h += '<span id="ar-d-emoji" class="ar-detay-emoji" aria-hidden="true"></span>';
-    h += '<div class="ar-detay-baslik-blok">';
-    h += '<div class="ar-detay-plaka" id="ar-d-plaka"></div>';
-    h += '<div id="ar-d-tipi" class="ar-d-tipi"></div>';
-    h += '<div class="ar-detay-marka" id="ar-d-marka"></div>';
-    h += "</div>";
-    h += '<div class="ar-detay-toplam-blok"><div class="ar-detay-toplam-rakam" id="ar-d-toplam"></div><div class="ar-detay-toplam-lbl">gider</div></div>';
-    h += "</div>";
-    h += '<div class="ar-detay-ak">';
-    h += '<button type="button" class="ar-btn-duzenle" id="ar-bilgi-duzenle">Aracı düzenle</button>';
-    h += '<button type="button" class="modal-close" id="ar-detay-kapat" aria-label="Kapat">&#10005;</button>';
-    h += "</div></div>";
-
-    h += '<div class="ar-detay-body">';
-
-    h += '<div class="ar-yil-ozet" id="ar-d-yil-ozet"></div>';
-
-    h += '<div class="ar-bakim-ozet">';
-    h += '<div id="ar-d-bakim-ozet"></div>';
-    h += '<div class="ar-takip-liste ar-takip-alt">';
-    h += '<div id="ar-d-kasko-host"></div>';
-    h += '<div class="ar-kayit-panel ar-kayit-panel--yan" id="ar-kayit-panel">';
-    h += '<div class="ar-kayit-head"><span class="ar-kayit-baslik">Gider</span></div>';
-    h += '<div class="ar-kayit-alan-grid ar-kayit-gider-grid">';
-    h += '<div class="field-group"><label class="field-label" for="ar-g-tarih">Tarih</label><input type="date" id="ar-g-tarih" class="field-input" value="' + bugun + '"/></div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-g-tutar">Tutar</label><input type="number" id="ar-g-tutar" class="field-input" placeholder="0" min="0" step="0.01" inputmode="decimal"/></div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-g-kalem">Kalem</label><select id="ar-g-kalem" class="field-select"></select></div>';
-    h += '<div class="field-group"><label class="field-label" for="ar-g-aciklama">Not</label><input type="text" id="ar-g-aciklama" class="field-input" placeholder="Not" maxlength="120"/></div>';
-    h += "</div>";
-    h += '<div class="ar-kayit-aksiyon"><button type="button" class="ar-kayit-kaydet-btn" id="ar-kayit-kaydet">Kaydet</button></div>';
-    h += "</div>";
-    h += "</div></div>";
-
-    h += '<details class="ar-gider-liste-wrap" id="ar-gider-gecmis">';
-    h += '<summary class="ar-gider-liste-baslik">Gider geçmişi <span class="ar-gecmis-adet" id="ar-gider-adet">0</span></summary>';
-    h += '<div class="ar-gider-liste" id="ar-d-liste"></div>';
-    h += "</details>";
-    h += "</div>";
-    h += "</div></div>";
-
-    h += "</div>";
-
-    c.innerHTML = h;
-
-    var sel = $("ar-g-kalem");
-    if (sel) {
-      GIDER_KALEMLER.forEach(function (k) {
-        var o = document.createElement("option");
-        o.value = k.key;
-        o.textContent = k.label;
-        sel.appendChild(o);
-      });
+    if (t.tip !== "km") {
+      h += alan("ar-f-tutar", "Ödenen tutar (TL)", girdi("ar-f-tutar", "", TUTAR)) + '<p class="ar-yardim">İsteğe bağlı. Yazarsanız giderlere de eklenir.</p>';
     }
-
-    bagla();
-    if (detayAcikMi && geriDetayId && aracBul(geriDetayId)) {
-      detayModalAc(geriDetayId, false);
+    var gecmis = tipBelgeGecmisListesi(a, t.tip);
+    if (gecmis.length) {
+      h += '<details class="ar-gecmis"' + (f.gecmisAcik ? " open" : "") + "><summary>Geçmiş (" + gecmis.length + ")</summary>" + gecmis.map(function (r) {
+        return '<div class="ar-gecmis-satir"><span>' + hkEsc((t.tip === "km" ? mTarih(r.tarih) + " · " : "") + belgeGecmisSatirMetni(r)) +
+          '</span><button type="button" class="row-action-btn sil" data-is="gecmis-sil" data-id="' + hkEsc(r.id) + '" aria-label="Sil">&#10005;</button></div>';
+      }).join("") + "</details>";
     }
+    return { baslik: t.ad, ic: h, sil: false, odak: t.tip === "km" ? "ar-f-km" : "" };
   }
 
-  function detayModalAc(aracId, koruma) {
-    if (!aracId || !aracBul(aracId)) return;
-    _aktifAracId = aracId;
-    detayGuncelle(aracId);
-    var m = $("ar-detay-modal");
-    if (m) m.classList.remove("hidden");
-    if (koruma !== false) _detayModalGuardUntil = Date.now() + 450;
+  function aracFormu(f) {
+    var a = aracBul(f.aid) || {};
+    f.emoji = aracEmojiGoster(a);
+    var h = alan("ar-f-plaka", "Plaka", girdi("ar-f-plaka", a.plaka || "", 'type="text" maxlength="20" placeholder="34 ABC 123"'));
+    h += '<div class="tk-cift">' + alan("ar-f-marka", "Marka", girdi("ar-f-marka", a.marka || "", 'type="text" maxlength="40" placeholder="Toyota"')) +
+      alan("ar-f-model", "Model", girdi("ar-f-model", a.model || "", 'type="text" maxlength="40" placeholder="Corolla"')) + "</div>";
+    h += alan("ar-f-tipi", "Araç tipi", secim("ar-f-tipi", ARAC_TIPLER, a.aracTip || "otomobil"));
+    h += '<div class="tk-cift">' + alan("ar-f-perkm", "Bakım aralığı (km)", girdi("ar-f-perkm", a.bakimPeriyodKm || 10000, SAYI)) +
+      alan("ar-f-peray", "Bakım aralığı (ay)", girdi("ar-f-peray", a.bakimPeriyodAy || 12, SAYI)) + "</div>";
+    h += '<details class="ar-gecmis"><summary>Simge seç</summary><div class="ar-simgeler">' + EMOJI_LIST.map(function (e) {
+      return '<button type="button" data-is="simge" aria-pressed="' + (e === f.emoji) + '">' + e + "</button>";
+    }).join("") + "</div></details>";
+    return { baslik: a.id ? "Aracı düzenle" : "Araç ekle", ic: h, sil: !!a.id, odak: a.id ? "" : "ar-f-plaka" };
   }
 
-  function detayModalKapat() {
-    var m = $("ar-detay-modal");
-    if (m) m.classList.add("hidden");
-    _aktifAracId = null;
-    _acikTakipTip = null;
-    _detayBackdropDown = false;
+  function formCiz() {
+    var o = { gider: giderFormu, takip: takipFormu, arac: aracFormu }[_form.tur](_form);
+    $("ar-modal-baslik").textContent = o.baslik;
+    $("ar-modal-ic").innerHTML = o.ic + '<p class="tk-hata" id="ar-hata" role="alert"></p>';
+    $("ar-sil").classList.toggle("hidden", !o.sil);
+    return o.odak;
   }
-
-  function detayGuncelle(aid) {
-    var a = aracBul(aid);
-    if (!a) return;
-    $("ar-d-plaka").textContent = a.plaka || "—";
-    var dem = $("ar-d-emoji");
-    if (dem) dem.textContent = aracEmojiGoster(a);
-    var dti = $("ar-d-tipi");
-    if (dti) dti.textContent = tipLabel(a.aracTip || "otomobil");
-    $("ar-d-marka").textContent = ((a.marka || "") + " " + (a.model || "")).trim() || "—";
-    var tt = aracToplam(a);
-    $("ar-d-toplam").textContent = mp(tt) + " TL";
-
-    var ozBakim = $("ar-d-bakim-ozet");
-    if (ozBakim) ozBakim.innerHTML = bakimMuayeneOzetHtml(a);
-    var kaskoHost = $("ar-d-kasko-host");
-    if (kaskoHost) kaskoHost.innerHTML = kaskoKartHtml(a);
-    if (ozBakim || kaskoHost) wireTakipPaneli(aid);
-
-    var ozYil = $("ar-d-yil-ozet");
-    if (ozYil) ozYil.innerHTML = yillikOzetHtml(a);
-
-    var giderAdet = $("ar-gider-adet");
-    var giderSayisi = a.giderler ? a.giderler.length : 0;
-    if (giderAdet) giderAdet.textContent = String(giderSayisi);
-
-    var liste = $("ar-d-liste");
-    if (!liste) return;
-    if (!giderSayisi) {
-      liste.innerHTML = '<div class="ar-bos-kucuk">Henüz bu araç için gider yok</div>';
-    } else {
-      var satirlar = a.giderler.slice().sort(function (x, y) { return (y.tarih || "").localeCompare(x.tarih || ""); });
-      var t = '<table class="ar-tablo"><thead><tr><th>Tarih</th><th>Kalem</th><th>Tutar</th><th>Not</th><th></th></tr></thead><tbody>';
-      satirlar.forEach(function (g) {
-        t += "<tr>";
-        t += "<td>" + mTarih(g.tarih) + "</td>";
-        t += "<td>" + kalemLabel(g.kalem) + "</td>";
-        t += "<td class=\"ar-td-tutar\">" + mp(g.tutar) + " TL</td>";
-        t += "<td>" + (g.aciklama ? String(g.aciklama).slice(0, 80) : "—") + "</td>";
-        t += "<td><button type=\"button\" class=\"ar-sil-gider-btn row-action-btn sil\" data-gid=\"" + g.id + "\" data-aid=\"" + aid + "\">&#10005;</button></td>";
-        t += "</tr>";
-      });
-      t += "</tbody></table>";
-      liste.innerHTML = t;
-      liste.querySelectorAll(".ar-sil-gider-btn").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var gida = btn.dataset.gid;
-          var arid = btn.dataset.aid;
-          var ar = aracBul(arid);
-          if (!ar || !ar.giderler) return;
-          var sira = ar.giderler.findIndex(function (g) { return g.id === gida; });
-          var silinen = ar.giderler[sira];
-          ar.giderler = ar.giderler.filter(function (g) { return g.id !== gida; });
-          if (silinen) hkGeriAlGoster("Gider silindi", async function () {
-            var a2 = aracBul(arid);
-            if (!a2) return;
-            if (!a2.giderler) a2.giderler = [];
-            hkGeriKoy(a2.giderler, silinen, sira);
-            await fbKaydet();
-            render();
-          });
-          await fbKaydet();
-          render();
-        });
-      });
-    }
-  }
-
-  function aracFormDoldur(a) {
-    $("ar-inp-plaka").value = a.plaka || "";
-    $("ar-inp-marka").value = a.marka || "";
-    $("ar-inp-model").value = a.model || "";
-    if ($("ar-inp-tipi")) $("ar-inp-tipi").value = a.aracTip || "otomobil";
-    if ($("ar-inp-emoji")) $("ar-inp-emoji").value = aracEmojiGoster(a);
-  }
-
-  function aracFormOku() {
-    return {
-      plaka: ($("ar-inp-plaka").value || "").trim().toUpperCase(),
-      marka: ($("ar-inp-marka").value || "").trim(),
-      model: ($("ar-inp-model").value || "").trim(),
-      aracTip: ($("ar-inp-tipi") && $("ar-inp-tipi").value) || "otomobil",
-      aracEmoji: (($("ar-inp-emoji") && $("ar-inp-emoji").value) || "").trim().slice(0, 16)
-    };
-  }
-
-  function takipTipAc(tip) {
-    _acikTakipTip = _acikTakipTip === tip ? null : tip;
-    if (_aktifAracId) detayGuncelle(_aktifAracId);
-    if (_acikTakipTip) {
-      setTimeout(function () {
-        var form = document.querySelector('.ar-takip-form[data-tip="' + _acikTakipTip + '"]');
-        if (!form) return;
-        var focusEl = form.querySelector(".ar-tf-tarih, .ar-tf-km");
-        if (focusEl) focusEl.focus();
-        try { form.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) { /* ignore */ }
-      }, 40);
-    }
-  }
-
-  async function takipKartKaydet(formEl) {
-    if (!_aktifAracId || !formEl) return;
-    var ar = aracBul(_aktifAracId);
-    if (!ar) return;
-    var tip = formEl.dataset.tip || "bakim";
-    var tarihEl = formEl.querySelector(".ar-tf-tarih");
-    var kmEl = formEl.querySelector(".ar-tf-km");
-    var notEl = formEl.querySelector(".ar-tf-not");
-    var tarih = tarihEl ? tarihEl.value || "" : "";
-    var kmVal = kmEl ? parseInt(kmEl.value || "", 10) : NaN;
-    var km = isNaN(kmVal) || kmVal < 0 ? "" : kmVal;
-    var not = notEl ? (notEl.value || "").trim() : "";
-
-    if ((tip === "muayene" || tip === "sigorta" || tip === "kasko" || tip === "bakim") && !tarih) {
-      if (tarihEl) tarihEl.focus();
-      return;
-    }
-    if (tip === "km" && km === "") {
-      if (kmEl) kmEl.focus();
-      return;
-    }
-
-    belgeKayitUygula(ar, tip, tarih, km, not);
-
-    if (tip === "bakim") {
-      var perKmEl = formEl.querySelector(".ar-tf-per-km");
-      var perAyEl = formEl.querySelector(".ar-tf-per-ay");
-      if (perKmEl) {
-        var perKm = parseInt(perKmEl.value || "", 10);
-        ar.bakimPeriyodKm = isNaN(perKm) || perKm < 1000 ? 10000 : perKm;
-      } else if (!ar.bakimPeriyodKm) {
-        ar.bakimPeriyodKm = 10000;
-      }
-      if (perAyEl) {
-        var perAy = parseInt(perAyEl.value || "", 10);
-        ar.bakimPeriyodAy = isNaN(perAy) || perAy < 1 ? 12 : Math.min(36, perAy);
-      } else if (!ar.bakimPeriyodAy) {
-        ar.bakimPeriyodAy = 12;
-      }
-      if (km !== "" && (ar.guncelKm === "" || ar.guncelKm == null || Number(km) >= Number(ar.guncelKm))) {
-        ar.guncelKm = km;
-      }
-    }
-
-    _acikTakipTip = null;
-    await fbKaydet();
-    render();
-  }
-
-  async function giderKaydet() {
-    if (!_aktifAracId) return;
-    var ar = aracBul(_aktifAracId);
-    if (!ar) return;
-    var tarih = $("ar-g-tarih").value;
-    var tut = parseFloat($("ar-g-tutar").value) || 0;
-    var kalem = $("ar-g-kalem").value;
-    var acik = ($("ar-g-aciklama").value || "").trim();
-    if (!tarih || tut <= 0) {
-      $("ar-g-tutar").focus();
-      return;
-    }
-    if (!ar.giderler) ar.giderler = [];
-    ar.giderler.push({ id: muid(), tarih: tarih, tutar: tut, kalem: kalem, aciklama: acik });
-    await fbKaydet();
-    render();
-    if ($("ar-g-tutar")) $("ar-g-tutar").value = "";
-    if ($("ar-g-aciklama")) $("ar-g-aciklama").value = "";
-  }
-
-  function wireTakipPaneli(aid) {
-    var roots = [$("ar-d-bakim-ozet"), $("ar-d-kasko-host")].filter(Boolean);
-    if (!roots.length) return;
-    roots.forEach(function (oz) {
-      oz.querySelectorAll(".ar-gecmis-sil").forEach(function (btn) {
-        btn.addEventListener("click", async function (e) {
-          e.stopPropagation();
-          var gid = btn.dataset.gid;
-          var ar = aracBul(aid);
-          if (!ar || !ar.belgeGecmisi) return;
-          var sira = ar.belgeGecmisi.findIndex(function (r) { return r.id === gid; });
-          var silinen = ar.belgeGecmisi[sira];
-          ar.belgeGecmisi = ar.belgeGecmisi.filter(function (r) { return r.id !== gid; });
-          if (silinen) hkGeriAlGoster("Kayıt silindi", async function () {
-            var a2 = aracBul(aid);
-            if (!a2) return;
-            if (!a2.belgeGecmisi) a2.belgeGecmisi = [];
-            hkGeriKoy(a2.belgeGecmisi, silinen, sira);
-            belgeAnlikYenile(a2);
-            await fbKaydet();
-            render();
-          });
-          belgeAnlikYenile(ar);
-          await fbKaydet();
-          render();
-        });
-      });
-      oz.querySelectorAll(".ar-takip-kart-ozet").forEach(function (btn) {
-        btn.addEventListener("click", function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          takipTipAc(btn.dataset.tip || "bakim");
-        });
-      });
-      oz.querySelectorAll(".ar-kart-gecmis").forEach(function (det) {
-        det.addEventListener("click", function (e) { e.stopPropagation(); });
-      });
-      oz.querySelectorAll(".ar-takip-iptal").forEach(function (btn) {
-        btn.addEventListener("click", function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          _acikTakipTip = null;
-          detayGuncelle(aid);
-        });
-      });
-      oz.querySelectorAll(".ar-takip-kaydet").forEach(function (btn) {
-        btn.addEventListener("click", async function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          var form = btn.closest(".ar-takip-form");
-          await takipKartKaydet(form);
-        });
-      });
-      oz.querySelectorAll(".ar-takip-form").forEach(function (form) {
-        form.addEventListener("click", function (e) { e.stopPropagation(); });
-      });
-    });
-  }
-
-  function aracModalAc(id) {
-    $("ar-arac-id").value = id || "";
-    if (id) {
-      var a = aracBul(id);
-      if (a) aracFormDoldur(a);
-      $("ar-arac-modal-baslik").textContent = "Aracı düzenle";
-    } else {
-      $("ar-inp-plaka").value = "";
-      $("ar-inp-marka").value = "";
-      $("ar-inp-model").value = "";
-      if ($("ar-inp-tipi")) $("ar-inp-tipi").value = "otomobil";
-      if ($("ar-inp-emoji")) $("ar-inp-emoji").value = tipVarsayilanEmoji("otomobil");
-      $("ar-arac-modal-baslik").textContent = "Araç ekle";
-    }
-    syncAracEmojiUI();
-    _aracModalKoruma = Date.now() + 450;
-    var modal = $("ar-arac-modal");
-    if (modal) {
-      modal.classList.remove("hidden");
-      modal.style.pointerEvents = "none";
-    }
+  function formAc(f) {
+    _form = f;
+    var odak = formCiz(), m = $("ar-modal");
+    /* Açan dokunuş formun üstüne düşmesin */
+    _modalKoruma = Date.now() + 450;
+    m.classList.remove("hidden");
+    m.style.pointerEvents = "none";
     setTimeout(function () {
-      var m = $("ar-arac-modal");
-      if (m && !m.classList.contains("hidden")) m.style.pointerEvents = "";
-      var p = $("ar-inp-plaka"); if (p) p.focus();
+      m.style.pointerEvents = "";
+      if (_form === f && odak) $(odak).focus();
     }, 350);
   }
+  function formKapat() {
+    _form = null;
+    $("ar-modal").classList.add("hidden");
+  }
+  function hata(metin, id) {
+    $("ar-hata").textContent = metin;
+    $(id).focus();
+  }
+  function deger(id) { return $(id).value.trim(); }
 
-  function aracModalKapat() {
-    var m = $("ar-arac-modal");
-    if (m) { m.classList.add("hidden"); m.style.pointerEvents = ""; }
-    _aracModalKoruma = 0;
+  /* Kaydedenler form eksikse hatayı yazar ve true döndürmez */
+  function giderKaydet(f) {
+    var eski = aracBul(f.aid), hedef = _araclar.length > 1 && $("ar-f-arac") ? aracBul($("ar-f-arac").value) || eski : eski;
+    var tutar = tutarOku(deger("ar-f-tutar")), tarih = deger("ar-f-tarih");
+    if (!(tutar > 0)) return hata("Tutar yazın.", "ar-f-tutar");
+    if (!tarih) return hata("Tarih seçin.", "ar-f-tarih");
+    var g = { id: f.id || muid(), tarih: tarih, tutar: tutar, kalem: $("ar-f-kalem").value, aciklama: deger("ar-f-not") };
+    if (f.id) eski.giderler = eski.giderler.filter(function (x) { return x.id !== f.id; });
+    hedef.giderler.push(g);
+    _acik[hedef.id] = true;
+    return true;
   }
 
-  function bagla() {
-    $("ar-arac-ekle-btn") && $("ar-arac-ekle-btn").addEventListener("click", function (e) {
-      e.preventDefault(); e.stopPropagation();
-      aracModalAc(null);
-    });
-    $("ar-arac-modal-kapat") && $("ar-arac-modal-kapat").addEventListener("click", aracModalKapat);
-    $("ar-arac-iptal") && $("ar-arac-iptal").addEventListener("click", aracModalKapat);
-    var aracModal = $("ar-arac-modal");
-    if (aracModal) {
-      aracModal.addEventListener("click", function (e) {
-        if (e.target !== aracModal) return;
-        if (Date.now() < _aracModalKoruma) return;
-        aracModalKapat();
-      });
-      var aracBox = aracModal.querySelector(".modal-box");
-      if (aracBox) aracBox.addEventListener("click", function (e) { e.stopPropagation(); });
+  function takipKaydet(f) {
+    var a = aracBul(f.aid), kmMi = f.tip === "km";
+    var tarih = kmMi ? "" : deger("ar-f-tarih"), km = $("ar-f-km") ? kmOku(deger("ar-f-km")) : "";
+    var tutarMetin = kmMi ? "" : deger("ar-f-tutar"), tutar = tutarOku(tutarMetin);
+    if (kmMi && km === "") return hata("Km yazın.", "ar-f-km");
+    if (!kmMi && !tarih) return hata("Tarih seçin.", "ar-f-tarih");
+    if (tutarMetin && !(tutar > 0)) return hata("Tutarı sayı olarak yazın.", "ar-f-tutar");
+    belgeKayitUygula(a, f.tip, tarih, km, "");
+    belgeAnlikYenile(a);
+    if (tutar > 0) a.giderler.push({ id: muid(), tarih: f.tip === "bakim" ? tarih : bugunStr(), tutar: tutar, kalem: f.tip, aciklama: "" });
+    return true;
+  }
+
+  function aracKaydet(f) {
+    var plaka = deger("ar-f-plaka").toLocaleUpperCase("tr");
+    if (!plaka) return hata("Plaka yazın.", "ar-f-plaka");
+    var a = aracBul(f.aid);
+    if (!a) {
+      a = {
+        id: muid(), sigortaTarih: "", muayeneTarih: "", kaskoTarih: "", guncelKm: "", bakimSonTarih: "", bakimSonKm: "",
+        belgeGecmisi: [], giderler: []
+      };
+      _araclar.push(a);
+      _acik[a.id] = true;
     }
-    $("ar-arac-kaydet") && $("ar-arac-kaydet").addEventListener("click", async function () {
-      var kId = $("ar-arac-id").value;
-      var f = aracFormOku();
-      if (!f.plaka) {
-        $("ar-inp-plaka").focus();
-        return;
-      }
-      var emojiStr = f.aracEmoji || tipVarsayilanEmoji(f.aracTip);
-      var geriDetay = null;
-      if (kId) {
-        var ex = aracBul(kId);
-        if (ex) {
-          ex.plaka = f.plaka;
-          ex.marka = f.marka;
-          ex.model = f.model;
-          ex.aracTip = f.aracTip;
-          ex.aracEmoji = emojiStr;
-          geriDetay = kId;
-        }
-      } else {
-        var yeni = {
-          id: muid(),
-          plaka: f.plaka,
-          marka: f.marka,
-          model: f.model,
-          aracTip: f.aracTip,
-          aracEmoji: emojiStr,
-          sigortaTarih: "",
-          muayeneTarih: "",
-          kaskoTarih: "",
-          guncelKm: "",
-          bakimSonTarih: "",
-          bakimSonKm: "",
-          bakimPeriyodKm: 10000,
-          bakimPeriyodAy: 12,
-          belgeGecmisi: [],
-          giderler: []
-        };
-        _araclar.push(yeni);
-        geriDetay = yeni.id;
-      }
-      await fbKaydet();
-      aracModalKapat();
-      render();
-      if (geriDetay) detayModalAc(geriDetay, false);
-    });
+    a.plaka = plaka;
+    a.marka = deger("ar-f-marka");
+    a.model = deger("ar-f-model");
+    a.aracTip = $("ar-f-tipi").value;
+    a.aracEmoji = f.emoji;
+    a.bakimPeriyodKm = kmOku(deger("ar-f-perkm")) || 10000;
+    a.bakimPeriyodAy = kmOku(deger("ar-f-peray")) || 12;
+    return true;
+  }
 
-    var tipEl = $("ar-inp-tipi");
-    if (tipEl) {
-      tipEl.addEventListener("change", function () {
-        var h = $("ar-inp-emoji");
-        if (h) {
-          h.value = tipVarsayilanEmoji(tipEl.value);
-          syncAracEmojiUI();
-        }
-      });
+  function formKaydet() {
+    var f = _form;
+    /* Form açıkken araç başka cihazdan silinmiş olabilir */
+    if (f.aid && !aracBul(f.aid)) return formKapat();
+    if ({ gider: giderKaydet, takip: takipKaydet, arac: aracKaydet }[f.tur](f) !== true) return;
+    formKapat();
+    return kaydetVeCiz();
+  }
+
+  /** Kaydı çıkarır ve "Geri al" gösterir. liste(): kaydın o anki listesi; sonra(): çizimden önce çalışır. */
+  function sil(liste, id, metin, sonra) {
+    var l = liste(), sira = l ? l.findIndex(function (x) { return x.id === id; }) : -1;
+    if (sira < 0) return;
+    var silinen = l.splice(sira, 1)[0];
+    function bitir() {
+      if (sonra) sonra();
+      return kaydetVeCiz();
     }
-    var eg = $("ar-emoji-grid");
-    if (eg) {
-      eg.addEventListener("click", function (e) {
-        var btn = e.target.closest(".ar-emoji-btn");
-        if (!btn) return;
-        var h = $("ar-inp-emoji");
-        if (h) {
-          h.value = btn.textContent.trim();
-          syncAracEmojiUI();
-        }
-      });
+    hkGeriAlGoster(metin, function () {
+      var g = liste();
+      if (!g) return;
+      hkGeriKoy(g, silinen, sira);
+      return bitir();
+    });
+    return bitir();
+  }
+  function formdanSil() {
+    var f = _form;
+    if (f.tur === "arac") {
+      if (!confirm("Bu aracı ve tüm gider kayıtlarını silmek istiyor musunuz?")) return;
+      formKapat();
+      return sil(function () { return _araclar; }, f.aid, "Araç silindi");
     }
-
-    document.querySelectorAll(".ar-kart").forEach(function (el) {
-      el.addEventListener("click", function (e) {
-        if (e.target.closest(".ar-sil-arac-btn")) return;
-        e.stopPropagation();
-        detayModalAc(el.dataset.id);
-      });
-      el.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          el.click();
-        }
-      });
-    });
-
-    document.querySelectorAll(".ar-sil-arac-btn").forEach(function (btn) {
-      btn.addEventListener("click", async function (e) {
-        e.stopPropagation();
-        if (!confirm("Bu aracı ve tüm gider kayıtlarını silmek istiyor musunuz?")) return;
-        var sira = _araclar.findIndex(function (x) { return x.id === btn.dataset.id; });
-        var silinen = _araclar[sira];
-        _araclar = _araclar.filter(function (x) { return x.id !== btn.dataset.id; });
-        if (silinen) hkGeriAlGoster("Araç silindi", async function () {
-          hkGeriKoy(_araclar, silinen, sira);
-          await fbKaydet();
-          render();
-        });
-        if (_aktifAracId === btn.dataset.id) detayModalKapat();
-        await fbKaydet();
-        render();
-      });
-    });
-
-    $("ar-detay-kapat") && $("ar-detay-kapat").addEventListener("click", detayModalKapat);
-    var detayModal = $("ar-detay-modal");
-    if (detayModal) {
-      detayModal.addEventListener("pointerdown", function (e) {
-        _detayBackdropDown = e.target === detayModal;
-      });
-      detayModal.addEventListener("pointercancel", function () {
-        _detayBackdropDown = false;
-      });
-      detayModal.addEventListener("click", function (e) {
-        if (Date.now() < _detayModalGuardUntil) return;
-        if (!_detayBackdropDown || e.target !== detayModal) {
-          _detayBackdropDown = false;
-          return;
-        }
-        _detayBackdropDown = false;
-        detayModalKapat();
-      });
-    }
-
-    $("ar-bilgi-duzenle") && $("ar-bilgi-duzenle").addEventListener("click", function () {
-      if (!_aktifAracId) return;
-      var m = $("ar-detay-modal");
-      if (m) m.classList.add("hidden");
-      aracModalAc(_aktifAracId);
-    });
-
-    $("ar-kayit-kaydet") && $("ar-kayit-kaydet").addEventListener("click", async function () {
-      await giderKaydet();
+    formKapat();
+    return sil(function () { var a = aracBul(f.aid); return a && a.giderler; }, f.id, "Gider silindi");
+  }
+  function gecmisSil(id) {
+    var f = _form;
+    f.gecmisAcik = true;
+    return sil(function () { var a = aracBul(f.aid); return a && a.belgeGecmisi; }, id, "Kayıt silindi", function () {
+      belgeAnlikYenile(aracBul(f.aid));
+      if (_form === f) formCiz();
     });
   }
 
-  async function ainit() {
-    var acikId = _aktifAracId;
-    var acikMi = acikId && $("ar-detay-modal") && !$("ar-detay-modal").classList.contains("hidden");
+  function simgeSec(emoji) {
+    _form.emoji = emoji;
+    $("ar-modal-ic").querySelectorAll('[data-is="simge"]').forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.textContent === emoji));
+    });
+  }
+
+  function tikla(e) {
+    var b = e.target.closest("[data-is]");
+    if (!b) return;
+    var is = b.dataset.is, aid = b.dataset.arac;
+    if (is === "gider") {
+      var acik = sirali().filter(function (a) { return _acik[a.id]; })[0];
+      formAc({ tur: "gider", aid: aid || (acik || sirali()[0]).id, id: b.dataset.id });
+    }
+    else if (is === "takip") formAc({ tur: "takip", aid: aid, tip: b.dataset.tip });
+    else if (is === "arac") formAc({ tur: "arac", aid: aid });
+    else if (is === "tumu") { _tumGider[aid] = true; render(); }
+    else if (is === "kapat") formKapat();
+    else if (!_form) return;
+    else if (is === "kaydet") return formKaydet();
+    else if (is === "sil") return formdanSil();
+    else if (is === "gecmis-sil") return gecmisSil(b.dataset.id);
+    else if (is === "uzat") $("ar-f-tarih").value = b.dataset.tarih;
+    else if (is === "simge") simgeSec(b.textContent);
+  }
+
+  function bagla(c) {
+    var m = $("ar-modal");
+    c.addEventListener("click", tikla);
+    /* toggle olayı yukarı çıkmaz, yakalama aşamasında dinlenir */
+    c.addEventListener("toggle", function (e) {
+      var d = e.target.dataset;
+      if (d.arac) _acik[d.arac] = e.target.open;
+      else if (d.yil) _acikYil[d.yil] = e.target.open;
+    }, true);
+    m.addEventListener("pointerdown", function (e) { _arkaBasildi = e.target === m; });
+    m.addEventListener("click", function (e) {
+      if (e.target === m && _arkaBasildi && Date.now() >= _modalKoruma) formKapat();
+    });
+    m.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") formKapat();
+      else if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); formKaydet(); }
+    });
+    m.addEventListener("change", function (e) {
+      if (e.target.id === "ar-f-tipi") simgeSec(tipVarsayilanEmoji(e.target.value));
+    });
+  }
+
+  async function init() {
     await fbYukle();
     render();
-    if (acikMi && acikId && aracBul(acikId)) detayModalAc(acikId, false);
   }
 
-  return { init: ainit };
+  return { init: init };
 })();
