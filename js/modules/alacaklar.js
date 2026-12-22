@@ -240,24 +240,26 @@ var AlacaklarModule = (function () {
       '</span><span class="al-tutar">' + tutarYaz(t.tutar, k.doviz) + "</span></button>";
   }
 
+  /** Her kayıt aynı biçimde bir kart: üstte adı ve kalanı, altta yapılacak iş ve düğmesi */
   function kayitHtml(yan, k) {
-    var bitti = !acikMi(k), taksit = k.tip === "taksit", d = durum(k), alt, sol = "", plan = "";
+    var bitti = !acikMi(k), taksit = k.tip === "taksit", d = durum(k), is = bitti ? "Geri aç" : yan.bitti, plan = "", bilgi, no = "";
+    var em = d.seviye || (d.metin && !taksit) ? ' · <em class="al-s' + d.seviye + '">' + d.metin + "</em>" : "";
     if (taksit) {
       var l = taksitPlan(k), siradaki = l.find(function (t) { return !t.odendi; }), key = "k|" + k.id;
-      alt = l.filter(function (t) { return t.odendi; }).length + "/" + l.length + " taksit " + yan.bitti.toLocaleLowerCase("tr-TR");
-      /* Sıradaki taksit hep görünür; bütün taksitler açılınca oradadır */
-      plan = (siradaki && !_acik[key] ? taksitHtml(yan, k, siradaki) : "") +
-        '<details class="al-plan" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + "><summary>Bütün taksitler</summary>" +
-        l.map(function (t) { return taksitHtml(yan, k, t); }).join("") + "</details>";
-    } else {
-      var is = bitti ? "Geri aç" : yan.bitti + " işaretle";
-      alt = tarihYaz(k.tarih) + (d.metin ? ' · <em class="al-s' + d.seviye + '">' + d.metin + "</em>" : "");
-      sol = '<button type="button" class="al-tik-btn"' + veri("tik", yan, k.id) + ' title="' + is + '" aria-label="' + hkEsc(kayitAdi(k)) + ": " + is + '"><i class="al-tik' + (bitti ? " al-tikli" : "") + '">' + TIK + "</i></button>";
-    }
+      var odenen = l.filter(function (t) { return t.odendi; }).length;
+      if (siradaki) {
+        bilgi = "<b>" + ayYaz(siradaki.ay) + " taksiti</b><span>" + tutarYaz(siradaki.tutar, k.doviz) + em + "</span>";
+        no = ' data-no="' + (siradaki.no - 1) + '"';
+      }
+      plan = '<details class="al-plan" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + '><summary><span class="bk-donem-cubuk" aria-hidden="true"><i style="width:' + Math.round(odenen / l.length * 100) +
+        '%"></i></span><span>' + odenen + "/" + l.length + " taksit " + yan.bitti.toLocaleLowerCase("tr-TR") + "</span></summary>" + l.map(function (t) { return taksitHtml(yan, k, t); }).join("") + "</details>";
+    } else bilgi = "<span>" + tarihYaz(k.tarih) + em + "</span>";
     /* Kapanan kayıtta kalan yerine asıl tutar yazılır */
     var tutar = k.tip === "altin" ? sayi(altinGram(k)) + " gr" : tutarYaz(bitti ? k.tutar : kalan(k), k.doviz);
-    return '<div class="al-kayit' + (bitti ? " al-bitti" : "") + '"><div class="al-satir">' + sol + '<button type="button" class="al-git"' + veri("kayit", yan, k.id) +
-      ' title="Düzenle"><span class="bk-kalem-ad"><b>' + hkEsc(kayitAdi(k)) + "</b><span>" + alt + '</span></span><span class="al-tutar">' + tutar + "</span></button></div>" + plan + "</div>";
+    return '<div class="al-kayit' + (bitti ? " al-bitti" : "") + '"><button type="button" class="al-git"' + veri("kayit", yan, k.id) + ' title="Düzenle"><b>' + hkEsc(kayitAdi(k)) +
+      ' <i aria-hidden="true">✎</i></b><span class="al-tutar">' + tutar + "</span></button>" +
+      (bilgi ? '<div class="al-is"><span class="bk-kalem-ad">' + bilgi + '</span><button type="button" class="al-is-btn"' + veri(taksit ? "taksit" : "tik", yan, k.id) + no +
+        ' aria-label="' + hkEsc(kayitAdi(k)) + ": " + is + '">' + is + "</button></div>" : "") + plan + "</div>";
   }
 
   function kisiHtml(yan, g) {
@@ -266,15 +268,17 @@ var AlacaklarModule = (function () {
     var d = acik.map(durum).filter(function (x) { return x.metin; }).sort(function (a, b) { return b.seviye - a.seviye; })[0];
     var n = acik.length || biten.length;
     var alt = (n > 1 ? n + " kayıt" : hkEsc(kayitAdi(acik[0] || biten[0]))) + (d ? ' · <em class="al-s' + d.seviye + '">' + d.metin + "</em>" : "");
+    /* Tek ödemeler önce, taksitliler sonra */
+    acik.sort(function (a, b) { return (a.tip === "taksit") - (b.tip === "taksit"); });
     var bitenler = biten.map(function (k) { return kayitHtml(yan, k); }).join("");
     /* Açık kaydı da varsa kapananlar katlanır */
     if (acik.length && biten.length) {
-      bitenler = '<details class="al-plan" data-ac="' + hkEsc(bkey) + '"' + (_acik[bkey] ? " open" : "") + "><summary>" + yan.bitti + " (" + biten.length + ")</summary>" + bitenler + "</details>";
+      bitenler = '<details class="al-biten" data-ac="' + hkEsc(bkey) + '"' + (_acik[bkey] ? " open" : "") + "><summary>" + yan.bitti + " (" + biten.length + ")</summary>" + bitenler + "</details>";
     }
-    return '<details class="bk-kalem" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + '><summary><span class="bk-kalem-ad"><b>' + hkEsc(g.ad) + "</b><span>" + alt +
+    return '<details class="bk-kalem' + (g.kayitlar.length === 1 ? " al-tek" : "") + '" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + '><summary><span class="bk-kalem-ad"><b>' + hkEsc(g.ad) + "</b><span>" + alt +
       '</span></span><span class="al-tutar">' + satirlar(toplamlar(acik), yan.bitti) + '</span></summary><div class="al-ic">' +
       acik.map(function (k) { return kayitHtml(yan, k); }).join("") + bitenler +
-      '<button type="button" class="bk-link"' + veri("kayit", yan) + ' data-kisi="' + hkEsc(g.ad) + '">+ ' + yan.ad + " ekle</button></div></details>";
+      '<button type="button" class="bk-link"' + veri("kayit", yan) + ' data-kisi="' + hkEsc(g.ad) + '">+ Yeni ' + yan.ad.toLocaleLowerCase("tr-TR") + "</button></div></details>";
   }
 
   function yanHtml(yan) {
@@ -562,8 +566,6 @@ var AlacaklarModule = (function () {
       /* Arama kapananları kendisi açar; o hatırlanmaz */
       if (!key || (_ara && key.indexOf("kapanan|") === 0) || !!_acik[key] === e.target.open) return;
       _acik[key] = e.target.open;
-      /* Bütün taksitler açılınca üstteki sıradaki taksit satırı kalkar */
-      if (key.indexOf("k|") === 0) render();
     }, true);
     c.addEventListener("input", function (e) {
       if (e.target.id !== "al-ara") return formYenile();
