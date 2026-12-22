@@ -164,6 +164,7 @@ if (payHtml.indexOf("vf2-ay-paylar") < 0) fail("telefon ay listesi yok");
 if (payHtml.indexOf('id="vf2-yatirim-btn"') >= 0) fail("salt okurda yatirim butonu");
 var saltKart = ((payHtml.split("vf2-cards")[1] || "").split("vf2-durum-panel")[0]);
 if (saltKart.indexOf("<button") >= 0) fail("salt okur kartinda buton var");
+if (saltKart.indexOf("4/5 kişi") < 0) fail("ay satirinda odeyen sayisi yok");
 if (saltKart.indexOf("Deniz") < 0 || saltKart.indexOf("Selin") < 0) fail("telefon adlari yok");
 
 var ciftAylar = [
