@@ -172,5 +172,5 @@ var YaklasanModule = (function () {
     ciz();
   }
 
-  return { init: init, ciz: ciz, hesapla: hesapla, kartNo: kartNo, neZaman: neZaman, toplam: toplam };
+  return { init: init, ciz: ciz, hesapla: hesapla, kartNo: kartNo, vadeMi: vadeMi, neZaman: neZaman, toplam: toplam };
 })();
