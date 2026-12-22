@@ -725,6 +725,9 @@ function fbAuthHataMetni(err) {
   if (c === "auth/cancelled-popup-request") return "";
   if (c === "auth/account-exists-with-different-credential")
     return "Bu e-posta baska bir oturum yontemiyle kayitli. Once o yontemle giris yapin.";
+  if (c === "auth/missing-email") return "E-posta adresinizi yazin.";
+  if (c === "auth/too-many-requests") return "Cok fazla deneme yapildi. Biraz bekleyip tekrar deneyin.";
+  if (c === "auth/network-request-failed") return "Internet baglantisi yok. Baglaninca tekrar deneyin.";
   if (c === "auth/requires-recent-login") return "Guvenlik icin cikis yapip tekrar girin.";
   if (c === "auth/credential-already-in-use") return "Bu e-posta baska hesaba bagli.";
   return err && err.message ? err.message : "Giris yapilamadi.";
@@ -738,6 +741,16 @@ async function fbGirisEmail(email, sifre) {
 async function fbKayitEmail(email, sifre) {
   fbAuthBekleyenTemizle();
   await firebase.auth().createUserWithEmailAndPassword(String(email).trim(), sifre);
+}
+
+/** Sifre yenileme baglantisi gonderir. Hesabin var olup olmadigi disariya soylenmez. */
+async function fbSifreSifirla(email) {
+  firebase.auth().languageCode = "tr";
+  try {
+    await firebase.auth().sendPasswordResetEmail(String(email).trim());
+  } catch (e) {
+    if (!e || e.code !== "auth/user-not-found") throw e;
+  }
 }
 
 async function fbGirisGoogle() {

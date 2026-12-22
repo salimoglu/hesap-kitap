@@ -1380,7 +1380,36 @@ const IslemlerModule = (() => {
   }
   function silModalAc(id){_silId=id;$("modal-sil").classList.remove("hidden");}
   function silModalKapat(){$("modal-sil").classList.add("hidden");_silId=null;}
-  async function silOnayla(){if(_silId){await IslemlerDB.delete(_silId);silModalKapat();await yukle({altaKaydir:false});}}
+  async function silOnayla(){
+    if(!_silId)return;
+    var id=_silId,uid=hkYerelUid();
+    silModalKapat();
+    var silinen=await IslemlerDB.getById(id);
+    await IslemlerDB.delete(id);
+    if(silinen)geriAlGoster(silinen,uid);
+    await yukle({altaKaydir:false});
+  }
+  /* Silinen islem kisa sure geri alinabilir. */
+  var _geriAlZaman=null;
+  function geriAlKapat(){
+    clearTimeout(_geriAlZaman);
+    var b=$("hk-gerial");if(b)b.remove();
+  }
+  function geriAlGoster(islem,uid){
+    geriAlKapat();
+    var b=document.createElement("div");
+    b.id="hk-gerial";b.className="hk-gerial";b.setAttribute("role","status");
+    var m=document.createElement("span");m.textContent="\u0130\u015flem silindi";
+    var d=document.createElement("button");d.type="button";d.textContent="Geri al";
+    d.addEventListener("click",async function(){
+      geriAlKapat();
+      if(hkYerelUid()!==uid)return;
+      await IslemlerDB.geriEkle(islem);
+      await yukle({altaKaydir:false});
+    });
+    b.appendChild(m);b.appendChild(d);document.body.appendChild(b);
+    _geriAlZaman=setTimeout(geriAlKapat,8000);
+  }
 
   function mobilPanelAktifMi(){
     try{return window.matchMedia("(max-width: 900px)").matches;}catch(e){return false;}

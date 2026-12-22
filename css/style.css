@@ -10715,3 +10715,29 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   #kredi-container .kr-ab-kaydet{width:100%;min-width:0;}
 }
 
+/* —— Yedekleme, geri al, sifre yenileme —— */
+.hk-yedek-kutu { max-width: 440px; max-height: 90vh; overflow-y: auto; }
+.hk-yedek-kutu .modal-body > button, .hk-yedek-bolum > button, .hk-yedek-secim > button { width: 100%; min-height: 44px; }
+.hk-yedek-kutu button:disabled { opacity: 0.55; cursor: default; }
+.hk-yedek-acik { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.hk-yedek-bolum { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.hk-yedek-secim { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.hk-yedek-tarih { margin: 0 0 6px; font-size: 14px; font-weight: 800; color: var(--text-primary); }
+.hk-yedek-baska { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--red); }
+.hk-yedek-not { margin: 4px 0 12px; font-size: 12px; color: var(--text-secondary); }
+.hk-yedek-not:last-child { margin-bottom: 0; }
+.hk-yedek-kutu .hk-yedek-gerial { margin-top: 12px; }
+.hk-yedek-durum { min-height: 1.4em; margin: 12px 0 0; font-size: 13px; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.hk-yedek-durum.hata { color: var(--red); }
+.hk-gerial {
+  position: fixed; left: 50%; bottom: calc(136px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  z-index: 900; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px);
+  padding: 6px 8px 6px 16px; border: 1px solid var(--gold); border-radius: 12px;
+  background: var(--bg-card); color: var(--text-primary); font-size: 14px; font-weight: 700;
+  white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.hk-gerial button {
+  min-height: 40px; padding: 0 12px; border: none; background: none; color: var(--gold);
+  font-family: var(--font-body); font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.lock-sifre-bilgi { margin: 0; font-size: 13px; line-height: 1.45; text-align: center; color: var(--text-primary); }

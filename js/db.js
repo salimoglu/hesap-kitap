@@ -332,6 +332,14 @@ var IslemlerDB = {
     hkIslemlerOnbellekTemizle();
     return result;
   },
+  /** Silinen kaydi ayni numara ve sirayla geri koyar. */
+  geriEkle: async function(islem) {
+    await openDB();
+    await promisify(tx(STORES.ISLEMLER, "readwrite").put(Object.assign({}, islem)));
+    if (typeof fbIslemEkle !== "undefined") fbIslemEkle(islem);
+    hkIslemlerBildir();
+    hkIslemlerOnbellekTemizle();
+  },
   getById: async function(id) { await openDB(); return promisify(tx(STORES.ISLEMLER, "readonly").get(id)); },
 };
 
