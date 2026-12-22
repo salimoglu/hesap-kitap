@@ -10823,3 +10823,19 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
 .tk-cift .field-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .tk-hata { margin: 0; font-size: 13px; font-weight: 700; color: var(--red); }
 .tk-hata:empty { display: none; }
+
+/* —— Yaklasan odemeler —— */
+.yaklasan { flex-shrink: 0; border-bottom: 1px solid var(--border); background: var(--bg-card); }
+.yk-bas { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 6px 10px; border: 0; background: none; font-family: var(--font-body); text-align: left; cursor: pointer; }
+.yk-ok { flex-shrink: 0; width: 12px; color: var(--gold); }
+.yk-bilgi { flex: 1; min-width: 0; }
+.yk-bilgi b, .yk-bilgi span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yk-bilgi b { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.yk-bilgi span { font-size: 11px; color: var(--text-secondary); }
+.yk-bas .yk-bilgi b { font-size: 12px; font-weight: 800; color: var(--gold); }
+.yk-bilgi span.yk-gecikti { color: var(--red); font-weight: 700; }
+.yk-toplam, .yk-tutar { flex-shrink: 0; max-width: 45%; text-align: right; font-size: 13px; font-weight: 700; color: var(--red); font-variant-numeric: tabular-nums; }
+.yk-liste { max-height: 36vh; overflow-y: auto; padding: 0 10px 6px; }
+.yk-satir { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); }
+.yk-git { display: flex; flex: 1; min-width: 0; min-height: 44px; align-items: center; padding: 4px 0; border: 0; background: none; font-family: var(--font-body); text-align: left; cursor: pointer; }
+.yk-gun { flex-shrink: 0; width: 92px; min-height: 36px; padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-primary); font-family: var(--font-body); font-size: 12px; }

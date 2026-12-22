@@ -747,5 +747,12 @@ async function init(){
   P_BORC.kayitlar=P_BORC.kayitlar.map(normalizeKayit);
   guvenliRender();
 }
-return{init:init};
+/** Yaklasan odemeler kutusu icin kapanmamis borclar */
+function acikBorclar(){
+  return P_BORC.kayitlar.map(normalizeKayit).filter(function(k){return kalanTutar(k)>0;}).map(function(k){
+    return{id:k.id,tip:k.tip,kisi:(k.kisi||"?").trim(),aciklama:k.aciklama||"",tarih:k.tarih||"",tutar:parseFloat(k.tutar)||0,sembol:dovizSembol(k.doviz),
+      altin:k.tip==="altin"?Number(k.altinAdet).toLocaleString("tr-TR")+" "+(ALTIN_LABEL[k.altinTur]||"Gram").toLocaleLowerCase("tr-TR"):"",plan:k.tip==="taksit"?taksitPlan(k):[]};
+  });
+}
+return{init:init,acikBorclar:acikBorclar};
 })();

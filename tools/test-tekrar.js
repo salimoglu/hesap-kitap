@@ -4,6 +4,7 @@ var path = require("path");
 var vm = require("vm");
 var p = { console: console, document: { getElementById: function () { return null; } } };
 p.window = p;
+p.YaklasanModule = { ciz: function () {} };
 vm.createContext(p);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/modules/tekrar.js"), "utf8"), p);
 var T = p.TekrarModule;

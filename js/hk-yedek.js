@@ -9,7 +9,7 @@
   var EN_BUYUK = 15 * 1024 * 1024;
   var ADLAR = {
     islemler: "İşlemler", tekrarlar: "Tekrarlayan işlemler", kategoriler: "Kategoriler", arabam: "Arabam", alacaklar: "Alacaklar", borclar: "Borçlar",
-    kredi_harcamalar: "Kredi kartı harcamaları", kredi_kartlar: "Kredi kartları", kredi_abonelikler: "Abonelikler",
+    kredi_harcamalar: "Kredi kartı harcamaları", kredi_kartlar: "Kredi kartları", kart_gunleri: "Kart son ödeme günleri", kredi_abonelikler: "Abonelikler",
     urunler: "Ürünler", urun: "Ürünler (eski)", cocugum: "Çocuğum", cocugum_cocuklar: "Çocuklar", altin_kayitlar: "Altın",
     vefa2: "Vefa", vefa: "Vefa (eski)", muhtac: "Muhtaç", verilen_altinlar: "Verilen altınlar",
     birikim_manuel: "Birikim", birikim_bes: "BES", birikim_donusum: "Birikim dönüştürme"
