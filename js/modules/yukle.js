@@ -2399,6 +2399,7 @@ var $=function(id){return document.getElementById(id);};
 var _uyeler=[],_aylar=[],_borclar=[],_altinDurum={},_gramFiyat=0,_vfModalKoruma=0,_disOdak="";
 var _gorunum="odeme";
 var _parcaFiltre="hepsi";
+var _acikAylar={}; /* telefonda açık duran ay satırları */
 var AY_TR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 var TIP_GR={gram:1.00,ceyrek:1.75,yarim:3.50,tam:7.00};
 var TIP_AD={gram:"1 GRAM",ceyrek:"1 ÇEYREK",yarim:"1 YARIM",tam:"1 TAM",nakit:"NAKİT"};
@@ -2412,6 +2413,14 @@ function pKisa(n){
   if(!isFinite(x))x=0;
   if(Math.abs(x-Math.round(x))<0.005)return Math.round(x).toLocaleString("tr-TR");
   return p(x);
+}
+/* Telefon ekranı: kuruşsuz tutar */
+function pTam(n){var x=Math.round(Number(n)||0);return (x||0).toLocaleString("tr-TR");}
+/* Telefon ekranı: "2 çeyrek · 1 gram" */
+function tipMetin(adetMap){
+  return ALTIN_TIPLER.filter(function(t){return adetMap[t]>0;}).map(function(t){
+    return adetMap[t]+" "+TIP_KISA[t].toLocaleLowerCase("tr-TR");
+  }).join(" · ");
 }
 function uid(){return "vf"+Date.now()+"_"+Math.random().toString(36).substr(2,5);}
 function ayLbl(k){var s=k.split("-");return AY_TR[parseInt(s[1])-1]+" "+s[0];}
@@ -2767,21 +2776,24 @@ function parcaYanOzet(oz){
   return h;
 }
 function parcaFiltreHtml(oz){
-  var elimde=Math.max(0,(oz.parcalar||[]).length-(oz.borc.adet||0));
-  function chip(id, ad, n){
-    return '<button type="button" class="vf2-filtre-btn'+(_parcaFiltre===id?" vf2-filtre-aktif":"")+'" data-pfiltre="'+id+'">'+ad+' <span>'+n+'</span></button>';
+  var tum={adet:oz.parcalar.length,gram:oz.elimde.gram+oz.borc.gram,deger:oz.elimde.deger+oz.borc.deger,tip:bosTip()};
+  ALTIN_TIPLER.forEach(function(t){tum.tip[t]=oz.elimde.tip[t]+oz.borc.tip[t];});
+  function chip(id, ad, o){
+    return '<button type="button" class="vf2-filtre-btn'+(_parcaFiltre===id?" vf2-filtre-aktif":"")+'" data-pfiltre="'+id+'">'+ad+' <span>'+o.adet+'</span><em class="vf2-filtre-gr">'+p(o.gram)+' gr</em></button>';
   }
-  return '<div class="vf2-filtre">'+chip("hepsi","Tümü",oz.parcalar.length)+chip("elimde","Elimde",elimde)+chip("borc","Borç",oz.borc.adet||0)+'</div>';
+  var secili=_parcaFiltre==="borc"?oz.borc:_parcaFiltre==="elimde"?oz.elimde:tum;
+  var h='<div class="vf2-filtre">'+chip("hepsi","Tümü",tum)+chip("elimde","Elimde",oz.elimde)+chip("borc","Borç",oz.borc)+'</div>';
+  if(secili.adet)h+='<div class="vf2-tel-dokum"><span>'+tipMetin(secili.tip)+'</span>'+(_gramFiyat>0?'<b>'+pTam(secili.deger)+' TL</b>':"")+'</div>';
+  return h;
 }
 function borcPanelHtml(oz){
   var salt=vefaSalt();
-  var h='<div class="vf2-durum-panel'+(_gorunum==="durum"?"":" vf2-gizli")+'">';
+  var h='<div class="vf2-durum-panel vf2-suz-'+_parcaFiltre+(_gorunum==="durum"?"":" vf2-gizli")+'">';
   h+='<div class="vf2-durum-baslik"><span class="vf2-kolon-baslik">ALTINLAR</span>';
   if(salt){
     h+='<span class="vf2-durum-acik">Salt okunur. Kimde olduğunu buradan görürsünüz.</span>';
   } else {
-    h+='<span class="vf2-durum-acik vf2-durum-uzun">Gruptan alınan altınlar küçükten büyüğe dizilir. Hepsi elimde başlar. Tıklayınca borç olur; sağından kime verildiği seçilir. Listenin sonunda Grup dışı vardır, seçince isim elle yazılır.</span>';
-    h+='<span class="vf2-durum-acik vf2-durum-kisa">Duruma dokunun. Borç olunca kime verildiğini seçin.</span>';
+    h+='<span class="vf2-durum-acik">Gruptan alınan altınlar küçükten büyüğe dizilir. Hepsi elimde başlar. Tıklayınca borç olur; sağından kime verildiği seçilir. Listenin sonunda Grup dışı vardır, seçince isim elle yazılır.</span>';
   }
   h+='</div>';
   if(oz.parcalar.length)h+=parcaFiltreHtml(oz);
@@ -3583,6 +3595,24 @@ function kaydirmaGeri(k){
   }
   if(k.win&&typeof window.scrollTo==="function")window.scrollTo(0,k.win);
 }
+/* Telefon: ay tek satırdır, dokununca üyeler açılır */
+function telYatirim(adetMap,nakit){
+  var l=[];
+  var m=tipMetin(adetMap);
+  if(m)l.push(m);
+  if(nakit>0)l.push(pTam(nakit)+" TL nakit");
+  return l.join(" · ")||"Yatırım yok";
+}
+function telAyBas(id,ad,yatirim,tutar,not,ek){
+  return '<details class="vf2-ay'+ek+'" data-ay="'+hkEsc(id)+'"'+(_acikAylar[id]?" open":"")+'><summary class="vf2-ay-ust">'+
+    '<span class="vf2-ay-sol"><b>'+hkEsc(ad)+'</b><i>'+yatirim+'</i></span>'+
+    '<span class="vf2-ay-sag"><b>'+pTam(tutar)+' TL</b><i>'+not+'</i></span></summary>';
+}
+function menuKapat(){
+  var m=$("vf2-menu"),b=$("vf2-menu-btn");
+  if(m)m.classList.remove("vf2-menu-acik");
+  if(b)b.setAttribute("aria-expanded","false");
+}
 function render(){
   var c=$("vefa-container");if(!c)return;
   var kay=kaydirmaSakla();
@@ -3605,50 +3635,14 @@ function render(){
   /* ── ÖZET BAR ── */
   h+='<div class="vf2-ozet-bar">';
 
-  /* Genel özet */
-  h+='<div class="vf2-hero">';
-  h+='<div class="vf2-oz"><span class="vf2-oz-l">Tahsilat</span><span class="vf2-oz-v" style="color:var(--text-primary)">'+pKisa(tah)+' TL</span></div>';
-  h+='<div class="vf2-oz"><span class="vf2-oz-l">Değer</span><span class="vf2-oz-v" style="color:var(--gold)">'+(_gramFiyat>0||nakit.toplam>0?pKisa(deg)+' TL':'—')+'</span></div>';
-  h+='<div class="vf2-oz"><span class="vf2-oz-l">Kâr / zarar</span><span class="vf2-oz-v" style="color:'+kr+'">'+(kz>=0?"+":"")+pKisa(kz)+' TL <small>'+(kzp>=0?"+":"")+kzp.toFixed(1).replace(".",",")+'%</small></span></div>';
-  h+='</div>';
-
-  h+='<div class="vf2-oz-sep"></div>';
-
-  /* Altın özeti */
-  h+='<div class="vf2-ozet-grup">';
-  h+='<div class="vf2-ozet-grup-baslik">🥇 ALTIN</div>';
-  h+='<div class="vf2-ozet-grup-ic">';
-  h+='<div class="vf2-oz"><span class="vf2-oz-l">TOPLAM GRAM</span><span class="vf2-oz-v" style="color:var(--gold)">'+p(altin.toplam_gram)+' gr</span></div>';
-  if(_gramFiyat>0){
-    h+='<div class="vf2-oz"><span class="vf2-oz-l">GÜNCEL DEĞER</span><span class="vf2-oz-v" style="color:var(--gold)">'+p(altin.guncel_deger)+' TL</span></div>';
-  }
-  h+='</div>';
-  /* Tip bazlı altın detayı — önce adet, cinsler arası / */
-  h+='<div class="vf2-altin-tipler">';
   var tipParcalar=[];
   ALTIN_TIPLER.forEach(function(t){
     var o=altin.tipDetay[t];
     if(!o||o.adet===0)return;
     tipParcalar.push('<span class="vf2-tip-tag vf2-tip-'+t+'"><b class="vf2-adet-n">'+o.adet+'</b> × '+TIP_KISA[t]+'</span>');
   });
-  h+=tipParcalar.join('<span class="vf2-tip-ayrac"> / </span>');
-  h+='</div>';
-  h+='<div class="vf2-konum">';
-  h+=konumBtn("el","Elimizde",bo.elimde.gram,"");
-  h+=konumBtn("borc","Borçta",bo.borc.gram,"");
-  h+='</div>';
-  h+='</div>';
 
-  h+='<div class="vf2-oz-sep"></div>';
-
-  /* Nakit özeti */
-  h+='<div class="vf2-ozet-grup">';
-  h+='<div class="vf2-ozet-grup-baslik">💵 NAKİT</div>';
-  h+='<div class="vf2-ozet-grup-ic">';
-  h+='<div class="vf2-oz"><span class="vf2-oz-l">TOPLAM</span><span class="vf2-oz-v" style="color:var(--green)">'+pKisa(nakit.toplam)+' TL</span></div>';
-  h+='<div class="vf2-oz"><span class="vf2-oz-l">KAYIT</span><span class="vf2-oz-v">'+nakit.adet+' adet</span></div>';
-  h+='</div></div>';
-
+  /* Masaüstü özeti */
   h+='<div class="vf2-masa">';
   h+='<span class="vf2-masa-cift"><b>'+pKisa(tah)+' TL</b><i>Tahsilat</i></span>';
   h+='<span class="vf2-masa-cift"><b style="color:var(--gold)">'+(_gramFiyat>0||nakit.toplam>0?pKisa(deg)+' TL':'—')+'</b><i>Değer</i></span>';
@@ -3660,36 +3654,38 @@ function render(){
   if(_gramFiyat>0)h+='<span class="vf2-masa-cift"><b>'+pKisa(_gramFiyat)+'</b><i>TL/gr</i></span>';
   h+='</div>';
 
+  /* Telefon özeti: değer önde, altında üç kısa bilgi */
+  var degerVar=_gramFiyat>0||nakit.toplam>0;
   h+='<div class="vf2-tel-ozet">';
-  h+='<div class="vf2-tel-ikili">';
-  h+='<div class="vf2-tel-kutu vf2-tel-kutu-altin"><span>Altın</span><b>'+p(altin.toplam_gram)+' gr</b>';
-  if(_gramFiyat>0)h+='<em>'+pKisa(_gramFiyat)+' TL/gr</em>';
+  h+='<div class="vf2-tel-l">Güncel değer'+(salt?' <i>Salt okunur</i>':"")+'</div>';
+  h+='<div class="vf2-tel-deger">'+(degerVar?pTam(deg)+' TL':'—')+'</div>';
+  h+='<div class="vf2-tel-alt">Tahsilat '+pTam(tah)+' TL';
+  if(degerVar)h+=' · <b style="color:'+kr+'">'+(kz>=0?"+":"")+pTam(kz)+' TL (%'+Math.abs(kzp).toFixed(1).replace(".",",")+')</b>';
   h+='</div>';
-  h+='<div class="vf2-tel-kutu vf2-tel-kutu-nakit"><span>Nakit</span><b>'+pKisa(nakit.toplam)+' TL</b><em>'+nakit.adet+' kayıt</em></div>';
-  h+='</div>';
-  if(tipParcalar.length)h+='<div class="vf2-tel-tipler">'+tipParcalar.join('<span class="vf2-tip-ayrac"> / </span>')+'</div>';
-  h+='<div class="vf2-konum">';
-  h+=konumBtn("el","Elimizde",bo.elimde.gram,"");
-  h+=konumBtn("borc","Borçta",bo.borc.gram,"");
+  h+='<div class="vf2-tel-uclu">';
+  h+='<button type="button" data-pfiltre="hepsi"><span>Altın</span><b>'+p(altin.toplam_gram)+' gr</b></button>';
+  h+='<button type="button" data-pfiltre="borc"><span>Borçta</span><b>'+p(bo.borc.gram)+' gr</b></button>';
+  h+='<div><span>Nakit</span><b>'+pTam(nakit.toplam)+' TL</b></div>';
   h+='</div></div>';
 
-  if(_gramFiyat>0)h+='<span class="vf2-fiyat-badge">🥇 '+pKisa(_gramFiyat)+' TL/gr</span>';
   if(salt){
     h+='<div class="vf2-salt">Salt okunur</div>';
   }
+  /* Masaüstünde yan yana düğmeler; telefonda ⋯ menüsü */
   h+='<div class="vf2-oz-btns">';
-  if(!salt){
-    h+='<button type="button" class="vf2-btn-sec" id="vf2-uye-btn">+ Üye</button>';
-    h+='<button type="button" class="vf2-btn-gold" id="vf2-yatirim-btn">+ Yatırım</button>';
-  }
+  h+='<button type="button" class="vf2-menu-btn" id="vf2-menu-btn" aria-label="Diğer işlemler" aria-expanded="false">&#8943;</button>';
+  if(!salt)h+='<button type="button" class="vf2-btn-gold vf2-yatirim-ac" id="vf2-yatirim-btn">+ Yatırım</button>';
+  h+='<div class="vf2-menu" id="vf2-menu">';
+  if(!salt)h+='<button type="button" class="vf2-btn-sec" id="vf2-uye-btn">+ Üye</button>';
   h+='<button type="button" class="vf2-btn-excel" id="vf2-excel" title="Yatırım ve birikim özetini Excel olarak indir">&#8595; Excel</button>';
   h+='<button type="button" class="vf2-btn-excel vf2-btn-foto" id="vf2-foto" title="Raporu konu konu ayrı fotolar (PNG) olarak indir">&#8595; Foto</button>';
-  h+='</div>';
+  h+='</div></div>';
   h+='</div>';
 
   h+='<div class="vf2-sekme">';
   h+='<button type="button" class="vf2-sekme-btn'+(!durumGor?" vf2-sekme-aktif":"")+'" data-gor="odeme">Ödemeler</button>';
   h+='<button type="button" class="vf2-sekme-btn'+(durumGor?" vf2-sekme-aktif":"")+'" data-gor="durum">Altınlar'+(bo.acikKayit?'<span class="vf2-sekme-rozet">'+bo.acikKayit+'</span>':"")+'</button>';
+  if(!salt)h+='<button type="button" class="vf2-btn-gold vf2-tel-ekle vf2-yatirim-ac">+ Yatırım</button>';
   h+='</div>';
 
   /* ── ANA TABLO ── */
@@ -3797,23 +3793,15 @@ function render(){
     h+='<div class="vf2-ay vf2-ay-bos">'+(salt?"Henüz kayıt yok.":"Henüz kayıt yok. + Yatırım ile ekleyin.")+'</div>';
   } else {
     sirali.forEach(function(ay){
-      var tgM={};TUM_TIPLER.forEach(function(t){tgM[t]=[];});
-      (ay.yatirimlar||[]).forEach(function(y){if(tgM[y.tip])tgM[y.tip].push(y);});
-      var ayOdemeM=ay.toplamOdeme||0;
+      var adetM=bosTip(),nakitM=0;
+      (ay.yatirimlar||[]).forEach(function(y){
+        if(y.tip==="nakit")nakitM+=(y.nakitTL||0);
+        else if(adetM[y.tip]!=null)adetM[y.tip]+=(y.adet||0);
+      });
       var kpM=kisiBasiOdeme(ay);
       var ayDegerM=(ay.yatirimlar||[]).reduce(function(s,y){return s+yDeger(y);},0);
-      var ayNakitM=(tgM.nakit||[]).reduce(function(s,y){return s+(y.nakitTL||0);},0);
-      h+='<article class="vf2-ay">';
-      h+='<header class="vf2-ay-ust">';
-      h+='<span class="vf2-ay-ad">'+ayLbl(ay.key)+'</span>';
-      h+='<b class="vf2-ay-tutar">'+pKisa(ayOdemeM)+' TL</b>';
-      if(!salt){
-        h+='<span class="vf2-card-aks">';
-        h+='<button type="button" class="vf2-duz-btn row-action-btn duzenle" data-id="'+hkEsc(ay.id)+'" aria-label="Düzenle">&#9998;</button>';
-        h+='<button type="button" class="vf2-sil-btn row-action-btn sil" data-id="'+hkEsc(ay.id)+'" aria-label="Sil">&#10005;</button>';
-        h+='</span>';
-      }
-      h+='</header><div class="vf2-ay-paylar">';
+      h+=telAyBas(ay.id,ayLbl(ay.key),telYatirim(adetM,nakitM),ay.toplamOdeme,odeyenSayisi(ay,_uyeler)+"/"+_uyeler.length+" kişi","");
+      h+='<div class="vf2-ay-paylar">';
       _uyeler.forEach(function(u){
         var odedi=(ay.odemeler&&ay.odemeler[u.id])||false;
         var ic='<span class="vf2-pay-ad">'+hkEsc(adlar[u.id]||u.ad||"")+'</span><span class="vf2-pay-tutar">'+(odedi?pKisa(kpM):"—")+'</span>';
@@ -3821,35 +3809,19 @@ function render(){
         if(salt) h+='<span class="'+cls+'">'+ic+'</span>';
         else h+='<button type="button" class="'+cls+'" data-id="'+hkEsc(ay.id)+'" data-uid="'+hkEsc(u.id)+'">'+ic+'</button>';
       });
-      h+='</div><footer class="vf2-ay-alt">';
-      var chipParts=[];
-      ALTIN_TIPLER.forEach(function(t){
-        (tgM[t]||[]).forEach(function(y){
-          chipParts.push('<span class="vf2-tip-tag vf2-tip-'+t+'"><b class="vf2-adet-n">'+y.adet+'</b> × '+TIP_KISA[t]+'</span>');
-        });
-      });
-      if(ayNakitM>0) chipParts.push('<span class="vf2-tip-tag vf2-tip-nakit">NAKİT '+pKisa(ayNakitM)+'</span>');
-      h+='<span class="vf2-ay-yat">'+(chipParts.length?chipParts.join('<span class="vf2-tip-ayrac"> · </span>'):'<span class="vf2-ay-yok">Yatırım yok</span>')+'</span>';
-      h+='<span class="vf2-ay-deger">'+(_gramFiyat>0||ayNakitM>0?pKisa(ayDegerM)+' TL':'—')+'</span>';
-      h+='</footer></article>';
+      h+='</div><div class="vf2-ay-alt"><span>Bugünkü değeri <b>'+(_gramFiyat>0||nakitM>0?pTam(ayDegerM)+' TL':'—')+'</b></span>';
+      if(!salt){
+        h+='<button type="button" class="vf2-ay-is vf2-duz-btn" data-id="'+hkEsc(ay.id)+'">Düzenle</button>';
+        h+='<button type="button" class="vf2-ay-is vf2-ay-is-sil vf2-sil-btn" data-id="'+hkEsc(ay.id)+'">Sil</button>';
+      }
+      h+='</div></details>';
     });
-    h+='<article class="vf2-ay vf2-ay-toplam">';
-    h+='<header class="vf2-ay-ust"><span class="vf2-ay-ad">Toplam</span><b class="vf2-ay-tutar">'+pKisa(cOdeme)+' TL</b></header>';
+    h+=telAyBas("__toplam","Toplam",telYatirim(cAdet,cNakit),cOdeme,"Ayda ort. "+pTam(ortOdeme)," vf2-ay-toplam");
     h+='<div class="vf2-ay-paylar">';
     _uyeler.forEach(function(u){
-      h+='<div class="vf2-pay vf2-pay-sabit"><span class="vf2-pay-ad">'+hkEsc(adlar[u.id]||u.ad||"")+'</span><span class="vf2-pay-tutar">'+pKisa(uyeToplam[u.id])+'</span></div>';
+      h+='<div class="vf2-pay vf2-pay-sabit"><span class="vf2-pay-ad">'+hkEsc(adlar[u.id]||u.ad||"")+'</span><span class="vf2-pay-tutar">'+pTam(uyeToplam[u.id])+'</span></div>';
     });
-    h+='</div><footer class="vf2-ay-alt">';
-    var totParts=[];
-    ALTIN_TIPLER.forEach(function(t){
-      if(cAdet[t]>0) totParts.push('<span class="vf2-tip-tag vf2-tip-'+t+'"><b class="vf2-adet-n">'+cAdet[t]+'</b> × '+TIP_KISA[t]+'</span>');
-    });
-    if(cNakit>0) totParts.push('<span class="vf2-tip-tag vf2-tip-nakit">NAKİT '+pKisa(cNakit)+'</span>');
-    h+='<span class="vf2-ay-yat">'+(totParts.length?totParts.join('<span class="vf2-tip-ayrac"> · </span>'):'<span class="vf2-ay-yok">Yatırım yok</span>')+'</span>';
-    h+='<span class="vf2-ay-deger">'+(_gramFiyat>0||cNakit>0?pKisa(cDeger)+' TL':'—')+'</span>';
-    h+='</footer>';
-    if(sirali.length)h+='<div class="vf2-ay-ort">Aylık ortalama '+pKisa(ortOdeme)+' TL</div>';
-    h+='</article>';
+    h+='</div></details>';
   }
   h+='</div>';
 
@@ -3861,8 +3833,8 @@ function render(){
   h+='<div class="modal-body">';
   h+='<div style="display:flex;gap:12px;flex-wrap:wrap">';
   h+='<div class="field-group" style="flex:1"><label class="field-label">Ay</label><input type="month" id="vf2-ay-key" class="field-input" value="'+buAy+'"/><p id="vf2-ay-not" style="display:none;margin-top:6px;font-size:11px;line-height:1.35;color:var(--gold);font-weight:700"></p></div>';
-  h+='<div class="field-group" style="flex:1.2"><label class="field-label">Toplam Ödeme (TL) <span id="vf2-pay-not" style="color:var(--text-muted);font-weight:400;font-size:10px;text-transform:none;letter-spacing:0"></span></label>';
-  h+='<input type="number" id="vf2-ay-top" class="field-input" placeholder="0" min="0" step="0.01" inputmode="decimal"/></div></div>';
+  h+='<div class="field-group" style="flex:1.2"><label class="field-label">Toplam Ödeme (TL)</label>';
+  h+='<input type="number" id="vf2-ay-top" class="field-input" placeholder="0" min="0" step="0.01" inputmode="decimal"/><p id="vf2-pay-not" style="margin-top:6px;font-size:11px;line-height:1.35;color:var(--text-secondary)"></p></div></div>';
   h+='<div class="field-group"><label class="field-label">Kim Ödedi?</label><div class="vf2-ode-checks">';
   _uyeler.forEach(function(u){h+='<label class="vf2-ck-lbl"><input type="checkbox" class="vf2-ode-cb" value="'+hkEsc(u.id)+'" checked>'+hkEsc(u.ad)+'</label>';});
   h+='</div></div>';
@@ -3953,10 +3925,10 @@ function payBolumGuncelle(){
   var top=topEl?parseFloat(topEl.value):0;
   if(!(top>0)) top=0;
   if(n<=0){
-    el.textContent="· kişi seçilmedi";
+    el.textContent="Kişi seçilmedi";
     return;
   }
-  el.textContent="· ÷ "+n+" kişi"+(top>0?" · kişi başı "+p(top/n)+" TL":"");
+  el.textContent=n+" kişi"+(top>0?" · kişi başı "+pKisa(top/n)+" TL":"");
 }
 function ayNotGuncelle(){
   var el=$("vf2-ay-not");
@@ -4024,11 +3996,28 @@ function ozetYenile(){
   if(wrap.firstChild)eski.parentNode.replaceChild(wrap.firstChild,eski);
 }
 
+var _menuBagli=false;
 function bagla(){
   var excelBtn=$("vf2-excel");
   if(excelBtn)excelBtn.addEventListener("click",function(e){e.preventDefault();vefaExcelIndir();});
   var fotoBtn=$("vf2-foto");
   if(fotoBtn)fotoBtn.addEventListener("click",function(e){e.preventDefault();vefaFotoIndir();});
+  var menuBtn=$("vf2-menu-btn");
+  if(menuBtn)menuBtn.addEventListener("click",function(e){
+    e.stopPropagation();
+    menuBtn.setAttribute("aria-expanded",$("vf2-menu").classList.toggle("vf2-menu-acik")?"true":"false");
+  });
+  if(!_menuBagli&&document.addEventListener){
+    _menuBagli=true;
+    document.addEventListener("click",menuKapat);
+  }
+  document.querySelectorAll(".vf2-ay[data-ay]").forEach(function(d){
+    d.addEventListener("toggle",function(){
+      var id=d.getAttribute("data-ay");
+      if(d.open)_acikAylar[id]=1;
+      else delete _acikAylar[id];
+    });
+  });
   document.querySelectorAll("[data-pfiltre]").forEach(function(btn){
     btn.addEventListener("click",function(e){
       e.preventDefault();
@@ -4068,10 +4057,13 @@ function bagla(){
       await fbKaydet();render();
     });
   });
-  $("vf2-yatirim-btn").addEventListener("click",function(e){
-    e.preventDefault();e.stopPropagation();
-    var buAy=new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0");
-    modalAc({ayKey:buAy});
+  document.querySelectorAll(".vf2-yatirim-ac").forEach(function(btn){
+    btn.addEventListener("click",function(e){
+      e.preventDefault();e.stopPropagation();
+      menuKapat();
+      var buAy=new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0");
+      modalAc({ayKey:buAy});
+    });
   });
   var ayInp=$("vf2-ay-key");
   if(ayInp)ayInp.addEventListener("change", ayNotGuncelle);
@@ -4118,6 +4110,7 @@ function bagla(){
   });
   $("vf2-uye-btn").addEventListener("click",function(e){
     e.preventDefault();e.stopPropagation();
+    menuKapat();
     $("vf2-uye-ad").value="";$("vf2-uye-rol").value="Üye";
     _vfModalKoruma=Date.now()+450;
     var um=$("vf2-uye-modal");
