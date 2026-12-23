@@ -7138,28 +7138,33 @@ button.bk-bes { cursor: pointer; }
 .bk-kalem-ad .al-s1 { color: var(--gold); }
 .bk-kalem-ad .al-s2 { color: var(--red); font-weight: 700; }
 
-/* Açık kişide üst satır yalnız ad ve toplamdır; ayrıntı kartlarda yazar */
+/* Açık kişide üst satır yalnız ad ve toplamdır; ayrıntı kayıt satırlarında yazar */
 .al-govde .bk-kalem[open] > summary .bk-kalem-ad span, .al-tek[open] > summary .al-tutar { display: none; }
-.al-tek[open] > summary { justify-content: space-between; }
-.al-ic { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 6px; }
-.al-kayit { padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); }
-.al-git { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0 2px; border: 0; background: none; text-align: left; cursor: pointer; }
-.al-git b { min-width: 0; font-size: 15px; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.al-govde .bk-kalem > summary .bk-kalem-ad { flex: 0 1 auto; }
+.al-govde .bk-kalem > summary .al-tutar { margin-left: auto; }
+.al-tek[open] > summary::after { margin-left: auto; }
+.al-ekle { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border-light); border-radius: 50%; background: var(--bg-card); color: var(--gold); font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer; }
+.al-ekle:hover { border-color: var(--gold); }
+.al-ic { padding: 0 12px 4px; }
+.al-kayit { padding: 5px 0; border-top: 1px solid var(--border); }
+.al-git { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.al-git b { min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
 .al-git b i { font-style: normal; font-weight: 400; font-size: 13px; color: var(--text-secondary); }
-.al-git .al-tutar { font-size: 15px; }
+.al-git .al-tutar { font-weight: 600; }
 .al-git:hover b, .al-taksit:hover b { color: var(--gold); }
-.al-is { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
-.al-is .bk-kalem-ad b { font-size: 13px; }
-.al-kismi-btn { display: block; min-height: 34px; padding: 0; border: 0; background: none; color: var(--gold); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.al-is { display: flex; align-items: center; gap: 10px; }
+.al-is .bk-kalem-ad { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.al-is .bk-kalem-ad b { font-size: 12px; font-weight: 600; }
+.al-kismi-btn { min-height: 32px; padding: 0; border: 0; background: none; color: var(--gold); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
 .al-taksit.al-kismi { min-height: 40px; }
 .al-taksit.al-kismi-ic { padding-left: 36px; border-top: 0; }
 .al-kismi i { font-style: normal; }
-.al-is-btn { flex: 0 0 auto; min-width: 84px; min-height: 40px; padding: 0 14px; border: 1px solid var(--green); border-radius: var(--radius-sm); background: none; color: var(--green); font-size: 13px; font-weight: 700; cursor: pointer; }
+.al-is-btn { flex: 0 0 auto; min-width: 72px; min-height: 32px; padding: 0 10px; border: 1px solid var(--green); border-radius: var(--radius-sm); background: none; color: var(--green); font-size: 12px; font-weight: 600; cursor: pointer; }
 .al-is-btn:hover { background: var(--bg-elevated); }
 .al-bitti b, .al-bitti .al-tutar { color: var(--text-secondary); }
 .al-bitti .al-is-btn { border-color: var(--border-light); color: var(--text-secondary); }
-.al-plan { border-top: 1px solid var(--border); }
-.al-plan > summary { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.al-plan { margin-top: 4px; }
+.al-plan > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .al-plan > summary .bk-donem-cubuk { flex: 1; }
 .al-taksit { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; cursor: pointer; }
 .al-taksit .bk-kalem-ad b, .al-taksit .al-tutar { font-size: 13px; }
@@ -7168,9 +7173,7 @@ button.bk-bes { cursor: pointer; }
 .al-tik svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
 .al-tikli { border-color: var(--green); background: var(--green); }
 .al-tikli svg { visibility: visible; }
-.al-biten > summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
-.al-biten > .al-kayit + .al-kayit { margin-top: 8px; }
-.al-ic > .bk-link { align-self: flex-start; }
+.al-biten > summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; border-top: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 
 #al-modal .modal-box, #kr-modal .modal-box, #at-modal .modal-box { max-width: 460px; }
 .al-sec button { flex: 1; min-height: 42px; padding: 0 4px; font-family: var(--font-body); font-size: 14px; }

@@ -261,7 +261,7 @@ var AlacaklarModule = (function () {
       '%"></i></span><span>' + metin + "</span></summary>" + ic + "</details>";
   }
 
-  /** Her kayıt aynı biçimde bir kart: üstte adı ve kalanı, altta yapılacak iş ve düğmesi */
+  /** Her kayıt aynı biçimde ince bir satır: üstte adı ve kalanı, altta yapılacak iş ve düğmesi */
   function kayitHtml(yan, k) {
     var bitti = !acikMi(k), taksit = k.tip === "taksit", d = durum(k), is = bitti ? "Geri aç" : yan.bitti, plan = "", bilgi, no = "", key = "k|" + k.id, bittiMetni = yan.bitti.toLocaleLowerCase("tr-TR");
     var em = d.seviye || (d.metin && !taksit) ? ' · <em class="al-s' + d.seviye + '">' + d.metin + "</em>" : "";
@@ -290,7 +290,7 @@ var AlacaklarModule = (function () {
     var acik = g.kayitlar.filter(acikMi), biten = g.kayitlar.filter(function (k) { return !acikMi(k); });
     var key = yan.key + "|" + g.key, bkey = "b|" + key;
     var d = acik.map(durum).filter(function (x) { return x.metin; }).sort(function (a, b) { return b.seviye - a.seviye; })[0];
-    var n = acik.length || biten.length;
+    var n = acik.length || biten.length, yeni = yan.ad.toLocaleLowerCase("tr-TR");
     var alt = (n > 1 ? n + " kayıt" : hkEsc(kayitAdi(acik[0] || biten[0]))) + (d ? ' · <em class="al-s' + d.seviye + '">' + d.metin + "</em>" : "");
     /* Tek ödemeler önce, taksitliler sonra */
     acik.sort(function (a, b) { return (a.tip === "taksit") - (b.tip === "taksit"); });
@@ -300,9 +300,8 @@ var AlacaklarModule = (function () {
       bitenler = '<details class="al-biten" data-ac="' + hkEsc(bkey) + '"' + (_acik[bkey] ? " open" : "") + "><summary>" + yan.bitti + " (" + biten.length + ")</summary>" + bitenler + "</details>";
     }
     return '<details class="bk-kalem' + (g.kayitlar.length === 1 ? " al-tek" : "") + '" data-ac="' + hkEsc(key) + '"' + (_acik[key] ? " open" : "") + '><summary><span class="bk-kalem-ad"><b>' + hkEsc(g.ad) + "</b><span>" + alt +
-      '</span></span><span class="al-tutar">' + satirlar(toplamlar(acik), yan.bitti) + '</span></summary><div class="al-ic">' +
-      acik.map(function (k) { return kayitHtml(yan, k); }).join("") + bitenler +
-      '<button type="button" class="bk-link"' + veri("kayit", yan) + ' data-kisi="' + hkEsc(g.ad) + '">+ Yeni ' + yan.ad.toLocaleLowerCase("tr-TR") + "</button></div></details>";
+      '</span></span><button type="button" class="al-ekle"' + veri("kayit", yan) + ' data-kisi="' + hkEsc(g.ad) + '" title="Yeni ' + yeni + '" aria-label="' + hkEsc(g.ad) + ": yeni " + yeni + '">+</button><span class="al-tutar">' + satirlar(toplamlar(acik), yan.bitti) + '</span></summary><div class="al-ic">' +
+      acik.map(function (k) { return kayitHtml(yan, k); }).join("") + bitenler + "</div></details>";
   }
 
   function yanHtml(yan) {
