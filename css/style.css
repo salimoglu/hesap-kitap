@@ -271,7 +271,6 @@ html:not(.hk-erisim-hazir) .tab-panel[data-hk-ozel="1"] { display: none !importa
   overflow: hidden;
 }
 .module-host > .bk-wrap,
-.module-host > .kr-wrap,
 .module-host > .ur-wrap,
 .module-host > .alt-wrap,
 .module-host > .va-wrap,
@@ -410,48 +409,7 @@ html:not(.hk-erisim-hazir) .tab-panel[data-hk-ozel="1"] { display: none !importa
   .vf2-ozet-bar { flex-direction: column; align-items: stretch; }
   .vf2-oz-btns { margin-left: 0; width: 100%; flex-direction: row; flex-wrap: wrap; }
   .hg-kat-dropdown { left: 8px; right: 8px; width: auto; max-width: none; }
-  /* Kredi: özet + küçük Harcama Ekle (kalan toplamın sağı) */
-  .kr-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px 8px;
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    flex-wrap: nowrap;
-    justify-content: stretch;
-  }
-  .kr-header .kr-ozet {
-    display: contents;
-  }
-  .kr-header .kr-ozet-item { min-width: 0; gap: 1px; }
-  .kr-header .kr-oz-label { font-size: 8px; letter-spacing: 0.06em; line-height: 1.1; }
-  .kr-header .kr-oz-val { font-size: 14px; letter-spacing: 0.2px; line-height: 1.15; }
-  .kr-header .kr-yeni-btn {
-    flex: none;
-    min-width: 0;
-    width: auto;
-    align-self: center;
-    padding: 5px 8px;
-    font-size: 10px;
-    font-weight: 800;
-    border-radius: 7px;
-    line-height: 1.2;
-  }
-  .kr-kart-ozet { justify-content: stretch; gap: 8px; margin-bottom: 8px; }
   /* Alt veri satırları ~%25 inceltilsin */
-  .kr-tablo thead th {
-    padding: 6px 8px;
-    font-size: 9px;
-  }
-  .kr-tablo td {
-    padding: 6px 8px;
-    font-size: 11px;
-  }
-  .kr-td-tutar { font-size: 11px; }
-  .kr-ay-bar { padding: 6px 10px; margin-bottom: 8px; }
-  .kr-ay-label { font-size: 13px; }
-  .kr-ay-btn { font-size: 16px; padding: 1px 8px; }
   .ur-header { justify-content: center; }
   
 }
@@ -1070,221 +1028,15 @@ body.hk-kat-alt-modal-acik #modal-kategori {
 /* ═══════════════════════════════════════
    KREDİ KARTI MODÜLÜ
 ═══════════════════════════════════════ */
-.kk-wrap {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 12px 12px 40px; overflow-y: auto; height: 100%;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
-  box-sizing: border-box;
-}
 
 /* Özet bar */
-.kk-ozet-bar {
-  width: 100%; max-width: 860px;
-  background: var(--bg-card); border: 1px solid var(--border);
-  border-radius: var(--radius-md); padding: 12px 20px;
-  display: flex; align-items: center; gap: 24px;
-  margin-bottom: 16px; flex-wrap: wrap;
-}
-.kk-ozet-item { display: flex; flex-direction: column; gap: 2px; }
-.kk-ozet-label { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; }
-.kk-ozet-val { font-family: var(--font-brand); font-size: 20px; color: var(--text-primary); }
-.kk-ozet-val.kk-red { color: var(--red); }
-.kk-ekle-btn {
-  margin-left: auto; background: var(--gold); color: #0f1923;
-  border: none; border-radius: var(--radius-sm); padding: 8px 18px;
-  font-weight: 800; font-size: 13px; cursor: pointer; transition: opacity 0.15s;
-}
-.kk-ekle-btn:hover { opacity: 0.85; }
 
 /* Tablo */
-.kk-tablo-wrap {
-  width: 100%; max-width: 860px; overflow-x: auto;
-  border: 1px solid var(--border); border-radius: var(--radius-md);
-  margin-bottom: 20px;
-}
-.kk-tablo { width: 100%; border-collapse: collapse; font-size: 12px; }
-.kk-tablo thead th {
-  background: var(--bg-elevated); color: var(--text-muted);
-  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px;
-  padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border);
-}
-.kk-row { border-bottom: 1px solid var(--border); transition: background 0.08s; }
-.kk-row:hover { background: var(--bg-elevated); }
-.kk-row-simdi { background: rgba(240,184,64,0.06); }
-.kk-row-gecmis { opacity: 0.5; }
-.kk-row td { padding: 8px 12px; vertical-align: top; }
-.kk-td-ay { font-weight: 700; font-size: 12px; white-space: nowrap; width: 90px; }
-.kk-td-toplam { width: 120px; white-space: nowrap; }
-.kk-tutar { font-family: var(--font-brand); font-size: 13px; color: var(--red); }
-.kk-td-detay { }
-.kk-kart-grup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 3px; }
-.kk-kart-adi { font-size: 10px; font-weight: 700; color: var(--text-muted); min-width: 50px; }
-.kk-harcama-chip {
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: 4px; padding: 2px 7px; font-size: 11px;
-  color: var(--text-secondary); display: inline-flex; align-items: center; gap: 4px;
-}
-.kk-harcama-chip em { color: var(--text-primary); font-style: normal; font-weight: 700; }
-.kk-harcama-chip small { color: var(--text-muted); font-size: 10px; }
 
 /* Liste */
-.kk-liste-wrap {
-  width: 100%; max-width: 860px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;
-}
-.kk-liste-baslik {
-  background: var(--bg-elevated); padding: 8px 14px;
-  font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--text-muted);
-  text-transform: uppercase; border-bottom: 1px solid var(--border);
-}
-.kk-liste-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border-bottom: 1px solid var(--border);
-  transition: background 0.08s; gap: 12px;
-}
-.kk-liste-row:last-child { border-bottom: none; }
-.kk-liste-row:hover { background: var(--bg-elevated); }
-.kk-liste-row.kk-bitti { opacity: 0.45; }
-.kk-liste-sol { flex: 1; min-width: 0; }
-.kk-liste-aciklama { font-size: 13px; font-weight: 700; color: var(--text-primary); }
-.kk-liste-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-.kk-bitti-badge {
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: 3px; padding: 1px 5px; font-size: 10px; color: var(--text-muted);
-}
-.kk-liste-sag { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.kk-aylik-tutar { font-family: var(--font-brand); font-size: 14px; color: var(--red); }
-.kk-sil-btn {
-  background: transparent; border: none; color: var(--text-muted);
-  font-size: 13px; cursor: pointer; padding: 3px 6px; border-radius: 3px; transition: color 0.1s;
-}
-.kk-sil-btn:hover { color: var(--red); }
-.kk-bos { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
 
 /* Preview */
-.kk-hesap-preview {
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px;
-  color: var(--text-secondary); min-height: 32px;
-}
-.kk-hesap-preview strong { color: var(--gold); font-family: var(--font-brand); }
 
-
-/* ══ KREDİ KARTI MODÜLİ ══ */
-.kr-wrap { display:flex; flex-direction:column; align-items:center; padding:12px 12px 40px; overflow-y:auto; height:100%; box-sizing:border-box; scrollbar-width:thin; }
-.kr-header { width:100%; max-width:760px; display:flex; align-items:center; justify-content:space-between; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:14px 18px; margin-bottom:12px; flex-shrink:0; }
-.kr-ozet { display:flex; gap:24px; }
-.kr-ozet-item { display:flex; flex-direction:column; gap:2px; }
-.kr-oz-label { font-size:10px; font-weight:800; letter-spacing:1px; color:var(--text-muted); text-transform:uppercase; }
-.kr-oz-val { font-family:var(--font-brand); font-size:20px; letter-spacing:0.5px; }
-.kr-yeni-btn { background:var(--gold); color:#0f1923; border:none; border-radius:var(--radius-sm); padding:8px 16px; font-size:13px; font-weight:800; cursor:pointer; transition:opacity 0.15s; white-space:nowrap; }
-.kr-yeni-btn:hover { opacity:0.85; }
-#kr-modal .kr-modal-box { max-width:440px; max-height:min(90dvh,calc(100dvh - 24px)); }
-#kr-modal .kr-modal-body { gap:10px; padding:14px 16px 12px; }
-#kr-modal .field-group { gap:5px; margin:0; min-width:0; }
-#kr-modal .field-label { font-size:11px; line-height:1.35; letter-spacing:0.02em; }
-#kr-modal .field-input { padding:10px 12px; font-size:14px; min-width:0; width:100%; box-sizing:border-box; }
-.kr-form-cift{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;}
-.kr-form-uc{display:grid;grid-template-columns:1.15fr 0.65fr 1fr;gap:8px;align-items:end;}
-.kr-taksit-alanlari{display:contents;}
-.kr-form-cift .field-input,.kr-form-uc .field-input{min-height:40px;height:40px;font-size:14px;border-radius:9px;}
-.kr-form-uc input[type="month"]{padding-left:8px;padding-right:6px;font-size:12px;}
-#kr-modal .kr-modal-footer{display:grid;grid-template-columns:1fr 1.35fr;gap:8px;padding:12px 16px 16px;}
-#kr-modal .kr-modal-footer .btn-secondary,
-#kr-modal .kr-modal-footer .btn-primary{width:100%;min-height:42px;margin:0;}
-.kr-alt-alan { display:flex; flex-direction:column; gap:10px; }
-.kr-duzenli-hint { font-size:11px; color:var(--text-muted); line-height:1.4; margin:0; padding:8px 10px; background:var(--bg-elevated); border-radius:8px; border:1px solid rgba(46,64,89,0.45); }
-.kr-td-duzenli { color:var(--green); font-weight:700; font-size:11px; }
-.kr-tip-sec, .kr-sure-sec { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0; }
-.kr-tip-btn, .kr-sure-btn { min-width:0; background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-muted); padding:9px 8px; font-family:var(--font-body); font-size:11px; font-weight:700; line-height:1.25; text-align:center; cursor:pointer; transition:all 0.15s; }
-.kr-tip-btn.active, .kr-sure-btn.active { background:rgba(240,184,64,0.12); border-color:var(--gold); color:var(--gold); }
-@keyframes kr-sheet-top-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
-@media (max-width:720px){
-  /* Harcama ekle: telefonda varsayılan üstte açılsın */
-  #kr-modal.bk-modal-overlay{
-    align-items:flex-start;
-    justify-content:center;
-    padding:max(6px,env(safe-area-inset-top,0px)) 10px max(10px,env(safe-area-inset-bottom,0px));
-  }
-  #kr-modal .kr-modal-box{
-    width:100%;
-    max-width:100%;
-    margin:0;
-    border-radius:0 0 16px 16px;
-    max-height:min(92dvh,calc(100dvh - 12px));
-    overflow:auto;
-    -webkit-overflow-scrolling:touch;
-    animation:kr-sheet-top-in 0.2s ease;
-  }
-}
-@media (max-width:480px){
-  .kr-form-cift{grid-template-columns:1fr 1fr;gap:6px;}
-  .kr-form-uc{grid-template-columns:1.1fr 0.6fr 0.95fr;gap:6px;}
-  .kr-form-cift .field-input,.kr-form-uc .field-input{min-height:38px;height:38px;font-size:12px;}
-  .kr-form-uc input[type="month"]{font-size:11px;padding-left:6px;padding-right:4px;}
-  #kr-modal .field-label{font-size:10px;}
-  #kr-modal .kr-modal-footer{gap:6px;padding:10px 14px 14px;}
-  #kr-modal .kr-modal-footer .btn-secondary,
-  #kr-modal .kr-modal-footer .btn-primary{min-height:40px;font-size:13px;}
-}
-.kr-kart-ozet { width:100%; max-width:760px; display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-.kr-kart-chip { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:10px 14px; min-width:160px; flex:1; }
-.kr-chip-adi { font-size:11px; font-weight:800; letter-spacing:0.8px; color:var(--gold); text-transform:uppercase; margin-bottom:4px; }
-.kr-chip-buay { font-size:12px; color:var(--red); }
-.kr-chip-kalan { font-size:12px; color:var(--text-muted); margin-top:2px; }
-.kr-ay-bar { width:100%; max-width:760px; display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:12px; }
-.kr-ay-btn { background:var(--bg-elevated); border:1px solid var(--border); border-radius:4px; color:var(--text-primary); font-size:18px; cursor:pointer; padding:2px 10px; transition:background 0.1s; }
-.kr-ay-btn:hover { background:var(--border); }
-.kr-ay-label { font-family:var(--font-brand); font-size:15px; letter-spacing:1px; flex:1; text-align:center; }
-.kr-tablo-wrap { width:100%; max-width:760px; border:1px solid var(--border); border-radius:var(--radius-md); overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; }
-.kr-tablo { width:100%; border-collapse:collapse; }
-.kr-tablo thead th { font-size:10px; font-weight:800; letter-spacing:0.8px; color:var(--text-muted); padding:8px 12px; text-align:left; background:var(--bg-card); border-bottom:1px solid var(--border); }
-.kr-tablo tbody tr { border-bottom:1px solid var(--border); transition:background 0.08s; }
-.kr-tablo tbody tr:last-child { border-bottom:none; }
-.kr-tablo tbody tr:hover { background:var(--bg-elevated); }
-.kr-tablo td { padding:8px 12px; font-size:12px; color:var(--text-primary); }
-.kr-td-kart { font-weight:700; color:var(--gold); }
-.kr-td-tutar { font-family:var(--font-brand); font-size:13px; color:var(--red); text-align:right; white-space:nowrap; }
-.kr-td-no { color:var(--text-muted); }
-.kr-bos { padding:32px; text-align:center; color:var(--text-muted); font-size:13px; }
-.kr-kart-chip--tikl { cursor:pointer; transition:border-color 0.15s, box-shadow 0.15s; }
-.kr-kart-chip--tikl:hover { border-color:var(--gold); box-shadow:0 0 0 1px rgba(240,184,64,0.25); }
-.kr-kart-chip--tikl:focus { outline:2px solid var(--gold); outline-offset:2px; }
-.kr-chip-tikla { font-size:10px; color:var(--text-muted); margin-top:6px; font-weight:600; letter-spacing:0.3px; }
-.kr-oz-sub { display:block; font-family:var(--font-body); font-size:11px; font-weight:700; color:var(--green); margin-top:4px; letter-spacing:0.2px; }
-.kr-chip-sabit { font-size:12px; color:var(--green); margin-top:4px; font-weight:600; }
-.kr-plan-modal-body { max-height:min(70vh,520px); overflow-y:auto; padding-top:8px; }
-.kr-plan-aciklama { font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.45; }
-.kr-plan-tablo { margin-top:4px; }
-
-/* Kredi tablo satırları — telefon (base kurallardan sonra, ezilmesin) */
-@media (max-width: 600px) {
-  #kredi-container .kr-tablo thead th {
-    padding: 4px 6px !important;
-    font-size: 8px !important;
-    letter-spacing: 0.5px;
-    line-height: 1.15;
-  }
-  #kredi-container .kr-tablo td {
-    padding: 4px 6px !important;
-    font-size: 10px !important;
-    line-height: 1.2;
-  }
-  #kredi-container .kr-tablo tbody tr {
-    min-height: 0;
-  }
-  #kredi-container .kr-td-tutar {
-    font-size: 11px !important;
-  }
-  #kredi-container .kr-td-no,
-  #kredi-container .kr-td-duzenli {
-    font-size: 10px !important;
-  }
-  #kredi-container .kr-tablo .row-action-btn {
-    font-size: 11px;
-    padding: 1px 3px;
-  }
-}
 
 /* ══ ÜRÜN ALTIN TAKİP ══ */
 .ur-wrap { display:flex; flex-direction:column; align-items:center; padding:12px 12px 40px; overflow-y:auto; height:100%; box-sizing:border-box; scrollbar-width:thin; }
@@ -2651,7 +2403,6 @@ html:not(.hk-erisim-hazir) .tab-panel[data-hk-ozel="1"] { display: none !importa
   overflow: hidden;
 }
 .module-host > .bk-wrap,
-.module-host > .kr-wrap,
 .module-host > .ur-wrap,
 .module-host > .alt-wrap,
 .module-host > .va-wrap,
@@ -2790,48 +2541,7 @@ html:not(.hk-erisim-hazir) .tab-panel[data-hk-ozel="1"] { display: none !importa
   .vf2-ozet-bar { flex-direction: column; align-items: stretch; }
   .vf2-oz-btns { margin-left: 0; width: 100%; flex-direction: row; flex-wrap: wrap; }
   .hg-kat-dropdown { left: 8px; right: 8px; width: auto; max-width: none; }
-  /* Kredi: özet + küçük Harcama Ekle (kalan toplamın sağı) */
-  .kr-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px 8px;
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    flex-wrap: nowrap;
-    justify-content: stretch;
-  }
-  .kr-header .kr-ozet {
-    display: contents;
-  }
-  .kr-header .kr-ozet-item { min-width: 0; gap: 1px; }
-  .kr-header .kr-oz-label { font-size: 8px; letter-spacing: 0.06em; line-height: 1.1; }
-  .kr-header .kr-oz-val { font-size: 14px; letter-spacing: 0.2px; line-height: 1.15; }
-  .kr-header .kr-yeni-btn {
-    flex: none;
-    min-width: 0;
-    width: auto;
-    align-self: center;
-    padding: 5px 8px;
-    font-size: 10px;
-    font-weight: 800;
-    border-radius: 7px;
-    line-height: 1.2;
-  }
-  .kr-kart-ozet { justify-content: stretch; gap: 8px; margin-bottom: 8px; }
   /* Alt veri satırları ~%25 inceltilsin */
-  .kr-tablo thead th {
-    padding: 6px 8px;
-    font-size: 9px;
-  }
-  .kr-tablo td {
-    padding: 6px 8px;
-    font-size: 11px;
-  }
-  .kr-td-tutar { font-size: 11px; }
-  .kr-ay-bar { padding: 6px 10px; margin-bottom: 8px; }
-  .kr-ay-label { font-size: 13px; }
-  .kr-ay-btn { font-size: 16px; padding: 1px 8px; }
   .ur-header { justify-content: center; }
   
 }
@@ -3450,221 +3160,15 @@ body.hk-kat-alt-modal-acik #modal-kategori {
 /* ═══════════════════════════════════════
    KREDİ KARTI MODÜLÜ
 ═══════════════════════════════════════ */
-.kk-wrap {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 12px 12px 40px; overflow-y: auto; height: 100%;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
-  box-sizing: border-box;
-}
 
 /* Özet bar */
-.kk-ozet-bar {
-  width: 100%; max-width: 860px;
-  background: var(--bg-card); border: 1px solid var(--border);
-  border-radius: var(--radius-md); padding: 12px 20px;
-  display: flex; align-items: center; gap: 24px;
-  margin-bottom: 16px; flex-wrap: wrap;
-}
-.kk-ozet-item { display: flex; flex-direction: column; gap: 2px; }
-.kk-ozet-label { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; }
-.kk-ozet-val { font-family: var(--font-brand); font-size: 20px; color: var(--text-primary); }
-.kk-ozet-val.kk-red { color: var(--red); }
-.kk-ekle-btn {
-  margin-left: auto; background: var(--gold); color: #0f1923;
-  border: none; border-radius: var(--radius-sm); padding: 8px 18px;
-  font-weight: 800; font-size: 13px; cursor: pointer; transition: opacity 0.15s;
-}
-.kk-ekle-btn:hover { opacity: 0.85; }
 
 /* Tablo */
-.kk-tablo-wrap {
-  width: 100%; max-width: 860px; overflow-x: auto;
-  border: 1px solid var(--border); border-radius: var(--radius-md);
-  margin-bottom: 20px;
-}
-.kk-tablo { width: 100%; border-collapse: collapse; font-size: 12px; }
-.kk-tablo thead th {
-  background: var(--bg-elevated); color: var(--text-muted);
-  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px;
-  padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border);
-}
-.kk-row { border-bottom: 1px solid var(--border); transition: background 0.08s; }
-.kk-row:hover { background: var(--bg-elevated); }
-.kk-row-simdi { background: rgba(240,184,64,0.06); }
-.kk-row-gecmis { opacity: 0.5; }
-.kk-row td { padding: 8px 12px; vertical-align: top; }
-.kk-td-ay { font-weight: 700; font-size: 12px; white-space: nowrap; width: 90px; }
-.kk-td-toplam { width: 120px; white-space: nowrap; }
-.kk-tutar { font-family: var(--font-brand); font-size: 13px; color: var(--red); }
-.kk-td-detay { }
-.kk-kart-grup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 3px; }
-.kk-kart-adi { font-size: 10px; font-weight: 700; color: var(--text-muted); min-width: 50px; }
-.kk-harcama-chip {
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: 4px; padding: 2px 7px; font-size: 11px;
-  color: var(--text-secondary); display: inline-flex; align-items: center; gap: 4px;
-}
-.kk-harcama-chip em { color: var(--text-primary); font-style: normal; font-weight: 700; }
-.kk-harcama-chip small { color: var(--text-muted); font-size: 10px; }
 
 /* Liste */
-.kk-liste-wrap {
-  width: 100%; max-width: 860px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;
-}
-.kk-liste-baslik {
-  background: var(--bg-elevated); padding: 8px 14px;
-  font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--text-muted);
-  text-transform: uppercase; border-bottom: 1px solid var(--border);
-}
-.kk-liste-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border-bottom: 1px solid var(--border);
-  transition: background 0.08s; gap: 12px;
-}
-.kk-liste-row:last-child { border-bottom: none; }
-.kk-liste-row:hover { background: var(--bg-elevated); }
-.kk-liste-row.kk-bitti { opacity: 0.45; }
-.kk-liste-sol { flex: 1; min-width: 0; }
-.kk-liste-aciklama { font-size: 13px; font-weight: 700; color: var(--text-primary); }
-.kk-liste-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-.kk-bitti-badge {
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: 3px; padding: 1px 5px; font-size: 10px; color: var(--text-muted);
-}
-.kk-liste-sag { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.kk-aylik-tutar { font-family: var(--font-brand); font-size: 14px; color: var(--red); }
-.kk-sil-btn {
-  background: transparent; border: none; color: var(--text-muted);
-  font-size: 13px; cursor: pointer; padding: 3px 6px; border-radius: 3px; transition: color 0.1s;
-}
-.kk-sil-btn:hover { color: var(--red); }
-.kk-bos { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
 
 /* Preview */
-.kk-hesap-preview {
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px;
-  color: var(--text-secondary); min-height: 32px;
-}
-.kk-hesap-preview strong { color: var(--gold); font-family: var(--font-brand); }
 
-
-/* ══ KREDİ KARTI MODÜLİ ══ */
-.kr-wrap { display:flex; flex-direction:column; align-items:center; padding:12px 12px 40px; overflow-y:auto; height:100%; box-sizing:border-box; scrollbar-width:thin; }
-.kr-header { width:100%; max-width:760px; display:flex; align-items:center; justify-content:space-between; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:14px 18px; margin-bottom:12px; flex-shrink:0; }
-.kr-ozet { display:flex; gap:24px; }
-.kr-ozet-item { display:flex; flex-direction:column; gap:2px; }
-.kr-oz-label { font-size:10px; font-weight:800; letter-spacing:1px; color:var(--text-muted); text-transform:uppercase; }
-.kr-oz-val { font-family:var(--font-brand); font-size:20px; letter-spacing:0.5px; }
-.kr-yeni-btn { background:var(--gold); color:#0f1923; border:none; border-radius:var(--radius-sm); padding:8px 16px; font-size:13px; font-weight:800; cursor:pointer; transition:opacity 0.15s; white-space:nowrap; }
-.kr-yeni-btn:hover { opacity:0.85; }
-#kr-modal .kr-modal-box { max-width:440px; max-height:min(90dvh,calc(100dvh - 24px)); }
-#kr-modal .kr-modal-body { gap:10px; padding:14px 16px 12px; }
-#kr-modal .field-group { gap:5px; margin:0; min-width:0; }
-#kr-modal .field-label { font-size:11px; line-height:1.35; letter-spacing:0.02em; }
-#kr-modal .field-input { padding:10px 12px; font-size:14px; min-width:0; width:100%; box-sizing:border-box; }
-.kr-form-cift{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;}
-.kr-form-uc{display:grid;grid-template-columns:1.15fr 0.65fr 1fr;gap:8px;align-items:end;}
-.kr-taksit-alanlari{display:contents;}
-.kr-form-cift .field-input,.kr-form-uc .field-input{min-height:40px;height:40px;font-size:14px;border-radius:9px;}
-.kr-form-uc input[type="month"]{padding-left:8px;padding-right:6px;font-size:12px;}
-#kr-modal .kr-modal-footer{display:grid;grid-template-columns:1fr 1.35fr;gap:8px;padding:12px 16px 16px;}
-#kr-modal .kr-modal-footer .btn-secondary,
-#kr-modal .kr-modal-footer .btn-primary{width:100%;min-height:42px;margin:0;}
-.kr-alt-alan { display:flex; flex-direction:column; gap:10px; }
-.kr-duzenli-hint { font-size:11px; color:var(--text-muted); line-height:1.4; margin:0; padding:8px 10px; background:var(--bg-elevated); border-radius:8px; border:1px solid rgba(46,64,89,0.45); }
-.kr-td-duzenli { color:var(--green); font-weight:700; font-size:11px; }
-.kr-tip-sec, .kr-sure-sec { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0; }
-.kr-tip-btn, .kr-sure-btn { min-width:0; background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-muted); padding:9px 8px; font-family:var(--font-body); font-size:11px; font-weight:700; line-height:1.25; text-align:center; cursor:pointer; transition:all 0.15s; }
-.kr-tip-btn.active, .kr-sure-btn.active { background:rgba(240,184,64,0.12); border-color:var(--gold); color:var(--gold); }
-@keyframes kr-sheet-top-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
-@media (max-width:720px){
-  /* Harcama ekle: telefonda varsayılan üstte açılsın */
-  #kr-modal.bk-modal-overlay{
-    align-items:flex-start;
-    justify-content:center;
-    padding:max(6px,env(safe-area-inset-top,0px)) 10px max(10px,env(safe-area-inset-bottom,0px));
-  }
-  #kr-modal .kr-modal-box{
-    width:100%;
-    max-width:100%;
-    margin:0;
-    border-radius:0 0 16px 16px;
-    max-height:min(92dvh,calc(100dvh - 12px));
-    overflow:auto;
-    -webkit-overflow-scrolling:touch;
-    animation:kr-sheet-top-in 0.2s ease;
-  }
-}
-@media (max-width:480px){
-  .kr-form-cift{grid-template-columns:1fr 1fr;gap:6px;}
-  .kr-form-uc{grid-template-columns:1.1fr 0.6fr 0.95fr;gap:6px;}
-  .kr-form-cift .field-input,.kr-form-uc .field-input{min-height:38px;height:38px;font-size:12px;}
-  .kr-form-uc input[type="month"]{font-size:11px;padding-left:6px;padding-right:4px;}
-  #kr-modal .field-label{font-size:10px;}
-  #kr-modal .kr-modal-footer{gap:6px;padding:10px 14px 14px;}
-  #kr-modal .kr-modal-footer .btn-secondary,
-  #kr-modal .kr-modal-footer .btn-primary{min-height:40px;font-size:13px;}
-}
-.kr-kart-ozet { width:100%; max-width:760px; display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-.kr-kart-chip { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:10px 14px; min-width:160px; flex:1; }
-.kr-chip-adi { font-size:11px; font-weight:800; letter-spacing:0.8px; color:var(--gold); text-transform:uppercase; margin-bottom:4px; }
-.kr-chip-buay { font-size:12px; color:var(--red); }
-.kr-chip-kalan { font-size:12px; color:var(--text-muted); margin-top:2px; }
-.kr-ay-bar { width:100%; max-width:760px; display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:12px; }
-.kr-ay-btn { background:var(--bg-elevated); border:1px solid var(--border); border-radius:4px; color:var(--text-primary); font-size:18px; cursor:pointer; padding:2px 10px; transition:background 0.1s; }
-.kr-ay-btn:hover { background:var(--border); }
-.kr-ay-label { font-family:var(--font-brand); font-size:15px; letter-spacing:1px; flex:1; text-align:center; }
-.kr-tablo-wrap { width:100%; max-width:760px; border:1px solid var(--border); border-radius:var(--radius-md); overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; }
-.kr-tablo { width:100%; border-collapse:collapse; }
-.kr-tablo thead th { font-size:10px; font-weight:800; letter-spacing:0.8px; color:var(--text-muted); padding:8px 12px; text-align:left; background:var(--bg-card); border-bottom:1px solid var(--border); }
-.kr-tablo tbody tr { border-bottom:1px solid var(--border); transition:background 0.08s; }
-.kr-tablo tbody tr:last-child { border-bottom:none; }
-.kr-tablo tbody tr:hover { background:var(--bg-elevated); }
-.kr-tablo td { padding:8px 12px; font-size:12px; color:var(--text-primary); }
-.kr-td-kart { font-weight:700; color:var(--gold); }
-.kr-td-tutar { font-family:var(--font-brand); font-size:13px; color:var(--red); text-align:right; white-space:nowrap; }
-.kr-td-no { color:var(--text-muted); }
-.kr-bos { padding:32px; text-align:center; color:var(--text-muted); font-size:13px; }
-.kr-kart-chip--tikl { cursor:pointer; transition:border-color 0.15s, box-shadow 0.15s; }
-.kr-kart-chip--tikl:hover { border-color:var(--gold); box-shadow:0 0 0 1px rgba(240,184,64,0.25); }
-.kr-kart-chip--tikl:focus { outline:2px solid var(--gold); outline-offset:2px; }
-.kr-chip-tikla { font-size:10px; color:var(--text-muted); margin-top:6px; font-weight:600; letter-spacing:0.3px; }
-.kr-oz-sub { display:block; font-family:var(--font-body); font-size:11px; font-weight:700; color:var(--green); margin-top:4px; letter-spacing:0.2px; }
-.kr-chip-sabit { font-size:12px; color:var(--green); margin-top:4px; font-weight:600; }
-.kr-plan-modal-body { max-height:min(70vh,520px); overflow-y:auto; padding-top:8px; }
-.kr-plan-aciklama { font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.45; }
-.kr-plan-tablo { margin-top:4px; }
-
-/* Kredi tablo satırları — telefon (base kurallardan sonra, ezilmesin) */
-@media (max-width: 600px) {
-  #kredi-container .kr-tablo thead th {
-    padding: 4px 6px !important;
-    font-size: 8px !important;
-    letter-spacing: 0.5px;
-    line-height: 1.15;
-  }
-  #kredi-container .kr-tablo td {
-    padding: 4px 6px !important;
-    font-size: 10px !important;
-    line-height: 1.2;
-  }
-  #kredi-container .kr-tablo tbody tr {
-    min-height: 0;
-  }
-  #kredi-container .kr-td-tutar {
-    font-size: 11px !important;
-  }
-  #kredi-container .kr-td-no,
-  #kredi-container .kr-td-duzenli {
-    font-size: 10px !important;
-  }
-  #kredi-container .kr-tablo .row-action-btn {
-    font-size: 11px;
-    padding: 1px 3px;
-  }
-}
 
 /* ══ ÜRÜN ALTIN TAKİP ══ */
 .ur-wrap { display:flex; flex-direction:column; align-items:center; padding:12px 12px 40px; overflow-y:auto; height:100%; box-sizing:border-box; scrollbar-width:thin; }
@@ -7949,224 +7453,6 @@ html.theme-light .alt-durum-cycle.alt-durum-btn--elden{color:#c2410c;background:
   .alt-yeni-btn{padding:7.8px 13px !important;font-size:14.3px !important;}
 }
 
-/* Kredi kartı satırındaki abonelik kaydı — borç hesabına girmez */
-#kredi-container .kr-abonelik-chip{
-  appearance:none;
-  -webkit-appearance:none;
-  text-align:left;
-  font-family:inherit;
-  color:inherit;
-  cursor:pointer;
-  border-style:dashed;
-  flex:1 1 160px;
-}
-#kredi-container .kr-abonelik-chip .kr-chip-adi,
-#kredi-container .kr-abonelik-chip .kr-chip-buay{color:var(--green);}
-#kredi-container .kr-abonelik-chip .kr-chip-buay b{font-weight:800;}
-#kredi-container .kr-abonelik-chip--acik{
-  border-style:solid;
-  border-color:var(--green);
-  box-shadow:0 0 0 1px rgba(52,201,122,0.28);
-}
-#kredi-container .kr-header,
-#kredi-container .kr-kart-ozet,
-#kredi-container .kr-abonelik-panel{flex-shrink:0;}
-#kredi-container .kr-abonelik-panel{
-  width:100%;
-  max-width:760px;
-  margin:-4px 0 12px;
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius-md);
-  overflow:hidden;
-  display:flex;
-  flex-direction:column;
-  min-height:0;
-}
-#kredi-container .kr-ab-baslik{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  padding:10px 12px;
-  background:rgba(52,201,122,0.12);
-  border-bottom:1px solid var(--border);
-  flex-shrink:0;
-  position:sticky;
-  top:0;
-  z-index:2;
-}
-#kredi-container .kr-ab-liste{
-  max-height:min(42vh,320px);
-  overflow-x:hidden;
-  overflow-y:auto;
-  scrollbar-gutter:stable;
-  scrollbar-width:auto;
-  scrollbar-color:var(--border-light) var(--bg-elevated);
-  position:relative;
-  flex:0 1 auto;
-  min-height:0;
-}
-#kredi-container .kr-ab-liste::-webkit-scrollbar{width:12px;}
-#kredi-container .kr-ab-liste::-webkit-scrollbar-thumb{
-  background:var(--border-light);
-  border-radius:8px;
-  border:2px solid var(--bg-elevated);
-}
-#kredi-container .kr-ab-liste::-webkit-scrollbar-track{background:var(--bg-elevated);}
-#kredi-container .kr-ab-baslik-ad{
-  font-size:12px;
-  font-weight:800;
-  letter-spacing:0.08em;
-  text-transform:uppercase;
-  color:var(--green);
-}
-#kredi-container .kr-ab-baslik-top{
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:6px 12px;
-  font-size:12px;
-  color:var(--text-secondary);
-  font-variant-numeric:tabular-nums;
-}
-#kredi-container .kr-ab-baslik-top b{color:var(--text-primary);font-weight:800;}
-#kredi-container .kr-ab-bos{padding:16px 12px;color:var(--text-muted);font-size:13px;}
-#kredi-container .kr-ab-satir{
-  display:grid;
-  grid-template-columns:minmax(0,1.15fr) minmax(9.5em,1.1fr) minmax(6.75em,auto) minmax(7.25em,auto) auto;
-  gap:2px 10px;
-  align-items:center;
-  padding:5px 12px;
-  border-bottom:1px solid var(--border);
-  min-height:0;
-}
-#kredi-container .kr-ab-satir--sec{background:rgba(52,201,122,0.08);}
-#kredi-container .kr-ab-ad{
-  font-size:13px;
-  font-weight:800;
-  color:var(--text-primary);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  line-height:1.25;
-}
-#kredi-container .kr-ab-yazilan{
-  font-size:11px;
-  color:var(--text-muted);
-  font-variant-numeric:tabular-nums;
-  line-height:1.25;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-#kredi-container .kr-ab-hucre{
-  display:flex;
-  flex-direction:row;
-  align-items:baseline;
-  justify-content:flex-end;
-  gap:4px;
-  min-width:0;
-  font-variant-numeric:tabular-nums;
-  white-space:nowrap;
-}
-#kredi-container .kr-ab-hucre span{
-  font-size:9px;
-  font-weight:800;
-  letter-spacing:0.06em;
-  text-transform:uppercase;
-  color:var(--text-muted);
-  line-height:1.1;
-}
-#kredi-container .kr-ab-hucre b{font-size:12px;font-weight:800;color:var(--green);line-height:1.2;}
-#kredi-container .kr-ab-hucre--yil b{color:var(--text-primary);}
-#kredi-container .kr-ab-aksiyon{display:flex;gap:2px;justify-content:flex-end;align-items:center;}
-#kredi-container .kr-ab-aksiyon .row-action-btn{padding:2px 3px;font-size:12px;line-height:1;}
-#kredi-container .kr-ab-form{
-  display:grid;
-  grid-template-columns:minmax(0,1.4fr) minmax(88px,0.7fr) auto auto;
-  gap:8px;
-  align-items:center;
-  padding:10px 12px 0;
-}
-#kredi-container .kr-ab-form .field-input{min-height:40px;height:40px;padding:8px 10px;font-size:14px;}
-#kredi-container .kr-ab-periyot{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
-#kredi-container .kr-ab-periyot-btn,
-#kredi-container .kr-ab-kaydet,
-#kredi-container .kr-ab-vazgec{
-  appearance:none;
-  font-family:inherit;
-  cursor:pointer;
-  border-radius:var(--radius-sm);
-  font-weight:800;
-}
-#kredi-container .kr-ab-periyot-btn{
-  min-height:40px;
-  padding:8px 10px;
-  background:var(--bg-elevated);
-  border:1px solid var(--border);
-  color:var(--text-muted);
-  font-size:12px;
-}
-#kredi-container .kr-ab-periyot-btn.active{
-  background:rgba(52,201,122,0.14);
-  border-color:var(--green);
-  color:var(--green);
-}
-#kredi-container .kr-ab-kaydet{
-  min-height:40px;
-  padding:8px 14px;
-  background:var(--gold);
-  border:none;
-  color:#1a1205;
-  font-size:13px;
-}
-#kredi-container .kr-ab-vazgec{
-  margin:0 12px;
-  background:transparent;
-  border:none;
-  color:var(--text-muted);
-  font-size:12px;
-  padding:2px 0 0;
-  text-decoration:underline;
-}
-#kredi-container .kr-ab-onizleme,
-#kredi-container .kr-ab-not,
-#kredi-container .kr-ab-hata{
-  margin:0;
-  padding:6px 12px 0;
-  font-size:12px;
-  line-height:1.4;
-}
-#kredi-container .kr-ab-onizleme{color:var(--text-secondary);font-variant-numeric:tabular-nums;}
-#kredi-container .kr-ab-hata{color:var(--red);font-weight:700;}
-#kredi-container .kr-ab-not{color:var(--text-muted);padding-bottom:12px;}
-@media (max-width:600px){
-  #kredi-container .kr-ab-baslik{flex-direction:column;align-items:flex-start;gap:4px;padding:8px 10px;}
-  #kredi-container .kr-ab-baslik-top{justify-content:flex-start;}
-  #kredi-container .kr-ab-liste{
-    scrollbar-gutter:auto;
-    max-height:min(48vh,360px);
-  }
-  #kredi-container .kr-ab-satir{
-    grid-template-columns:minmax(0,1.25fr) minmax(5.6em,0.95fr) minmax(6.1em,1fr) auto;
-    grid-template-areas:
-      "ad ad ad aks"
-      "yaz ay yil aks";
-    gap:0 8px;
-    padding:3px 10px;
-  }
-  #kredi-container .kr-ab-ad{grid-area:ad;font-size:12px;}
-  #kredi-container .kr-ab-yazilan{grid-area:yaz;font-size:10px;}
-  #kredi-container .kr-ab-hucre{grid-area:ay;gap:3px;justify-content:flex-start;}
-  #kredi-container .kr-ab-hucre--yil{grid-area:yil;}
-  #kredi-container .kr-ab-hucre b{font-size:11px;}
-  #kredi-container .kr-ab-aksiyon{grid-area:aks;align-self:center;}
-  #kredi-container .kr-ab-form{grid-template-columns:1fr;}
-  #kredi-container .kr-ab-periyot{min-width:0;width:100%;}
-  #kredi-container .kr-ab-periyot-btn{min-width:0;padding:8px 6px;}
-  #kredi-container .kr-ab-kaydet{width:100%;min-width:0;}
-}
 
 /* —— Yedekleme, geri al, sifre yenileme —— */
 .hk-yedek-kutu { max-width: 440px; max-height: 90vh; overflow-y: auto; }
@@ -8442,9 +7728,9 @@ button.bk-bes { cursor: pointer; }
 .ar-bos span { font-size: 40px; }
 .ar-bos p { margin: 8px auto 16px; max-width: 320px; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
 
-#ar-modal .modal-box, #al-modal .modal-box { max-height: 94dvh; }
-#ar-modal .modal-body, #al-modal .modal-body { gap: 10px; padding-top: 12px; padding-bottom: 12px; }
-#ar-modal .modal-footer .btn-danger, #al-modal .modal-footer .btn-danger { flex: 1; }
+#ar-modal .modal-box, #al-modal .modal-box, #kr-modal .modal-box { max-height: 94dvh; }
+#ar-modal .modal-body, #al-modal .modal-body, #kr-modal .modal-body { gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+#ar-modal .modal-footer .btn-danger, #al-modal .modal-footer .btn-danger, #kr-modal .modal-footer .btn-danger { flex: 1; }
 .ar-yardim { margin: -4px 0 0; font-size: 12px; color: var(--text-secondary); }
 .ar-gecmis > summary { min-height: 40px; line-height: 40px; font-size: 13px; font-weight: 700; color: var(--gold); cursor: pointer; }
 .ar-gecmis-satir { display: flex; align-items: center; justify-content: space-between; min-height: 40px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
@@ -8511,7 +7797,7 @@ button.bk-bes { cursor: pointer; }
 .al-biten > .al-kayit + .al-kayit { margin-top: 8px; }
 .al-ic > .bk-link { align-self: flex-start; }
 
-#al-modal .modal-box { max-width: 460px; }
+#al-modal .modal-box, #kr-modal .modal-box { max-width: 460px; }
 .al-sec button { flex: 1; min-height: 42px; padding: 0 4px; font-family: var(--font-body); font-size: 14px; }
 .al-tutar-alan { display: flex; gap: 6px; }
 .al-tutar-alan .field-input { flex: 1; width: 0; }
@@ -8523,3 +7809,11 @@ button.bk-bes { cursor: pointer; }
 @media (min-width: 901px) {
   .al-govde { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 }
+
+/* —— Kredi kartı (ortak parçalar Birikim, Arabam ve Alacak/Borç'tan) —— */
+.kr-ay { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-bottom: 1px solid var(--border); }
+.kr-ay > button { width: 52px; min-height: 48px; border: 0; background: none; color: var(--gold); font-size: 24px; line-height: 1; cursor: pointer; }
+.kr-ay > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 12px; }
+.kr-ay b { font-size: 16px; font-weight: 800; color: var(--text-primary); }
+.kr-ic { padding: 0 12px 4px; }
+.kr-not { margin: 0; padding: 8px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); }
