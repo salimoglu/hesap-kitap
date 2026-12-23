@@ -16,7 +16,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 | Arabam | Km, bakım, muayene, sigorta ve kasko takibi; araç giderleri ve yıllık dökümü | `js/modules/arabam.js` |
 | Kredi K. | Kart kart aylık ödemeler; taksit, her ay ödenenler, abonelik listesi | `js/modules/kredi.js` |
 | Alac/Borc | Kişi kişi alacak ve borçlar; tek ödeme, taksit, kısmi ödeme, döviz ve altın | `js/modules/alacaklar.js` |
-| Altın | Altın listesi ve güncel gram fiyatı | `js/modules/yukle.js` |
+| Altın | Türüne göre eldeki altın, bugünkü değeri ve kârı; güncel gram fiyatı | `js/modules/altin.js` |
 | Ürün * | Ürünlerin günlük kullanım maliyeti | `js/modules/urun.js` |
 | Çocuğum * | Takılan takı ve verilen para | `js/modules/cocugum.js` |
 | V. Altın * | Başkalarına verilen altınlar | `js/modules/verilen-altinlar.js` |
@@ -84,6 +84,7 @@ node tools/test-birikim.js
 node tools/test-arabam.js
 node tools/test-alacak.js
 node tools/test-kredi.js
+node tools/test-altin.js
 node tools/test-tekrar.js
 node tools/test-yaklasan.js
 node tools/test-vefa-excel.js

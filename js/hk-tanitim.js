@@ -118,8 +118,9 @@ var HK_TANITIM = (function () {
       ozet:
         "Sahip oldugunuz altinlari gram, ceyrek, yarim ve tam olarak kaydedin. Guncel gram fiyati ile anlik deger hesaplanir.",
       ipuclari: [
-        "Fiyat guncelle dugmesi ile piyasa fiyatini cekebilirsiniz.",
-        "Toplam gram ve TL deger ozetini ust bardan takip edin.",
+        "Ture dokununca kayitlari acilir. Kayda dokunarak duzeltebilir, durumunu degistirebilir veya silebilirsiniz.",
+        "Gram fiyatina dokununca guncel fiyat alinir.",
+        "Aramaya birden cok kelime yazabilirsiniz: ceyrek nakit.",
       ],
     },
     "verilen-altin": {
