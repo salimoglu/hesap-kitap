@@ -14,7 +14,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 | Yaklaşan ödemeler (İşlemler içinde) | Önümüzdeki 30 günün kart, borç ve tekrarlayan ödemeleri | `js/modules/yaklasan.js` |
 | Birikim | Para koyma ve çekme (İşlemler ile ortak), dönem özeti, dönüştürme, BES hatırlatması | `js/modules/birikim.js` |
 | Arabam | Km, bakım, muayene, sigorta ve kasko takibi; araç giderleri ve yıllık dökümü | `js/modules/arabam.js` |
-| Kredi K. | Taksit, düzenli ödeme, abonelik kaydı | `js/modules/yukle.js` |
+| Kredi K. | Kart kart aylık ödemeler; taksit, her ay ödenenler, abonelik listesi | `js/modules/kredi.js` |
 | Alac/Borc | Kişi kişi alacak ve borçlar; tek ödeme, taksit, kısmi ödeme, döviz ve altın | `js/modules/alacaklar.js` |
 | Altın | Altın listesi ve güncel gram fiyatı | `js/modules/yukle.js` |
 | Ürün * | Ürünlerin günlük kullanım maliyeti | `js/modules/urun.js` |
@@ -83,6 +83,7 @@ node tools/test-butce.js
 node tools/test-birikim.js
 node tools/test-arabam.js
 node tools/test-alacak.js
+node tools/test-kredi.js
 node tools/test-tekrar.js
 node tools/test-yaklasan.js
 node tools/test-vefa-excel.js

@@ -72,11 +72,11 @@ var HK_TANITIM = (function () {
       ikon: "💳",
       baslik: "Kredi Karti",
       ozet:
-        "Kredi karti harcamalarinizi ve odeme planinizi izleyin. Donem bazli ozetlerle borcunuzu kontrol altinda tutun.",
+        "Hangi ay hangi karta ne kadar odeyeceginizi gorun. Oklarla aylar arasinda gezin.",
       ipuclari: [
-        "Alisveris taksiti: toplam tutari taksit sayisina bolun.",
-        "Duzenli odeme: abonelik ve aylik sabit odemeler icin aylik tutar girin.",
-        "Abonelikler karti yalnizca kayittir. Aylik veya yillik tutar yazinca digeri hesaplanir; bu ay odemesine ve kalan borca eklenmez.",
+        "Karta dokununca o ayin harcamalari acilir. Harcamaya dokunarak duzeltebilir veya silebilirsiniz.",
+        "Alisveriste toplam tutari ve taksit sayisini yazin. Fatura gibi her ay odenenlerde aylik tutari yazin; bitirince gecmis aylar kalir.",
+        "Abonelikler listesi yalniz kayittir; aylik ve yillik toplami gosterir, kart borcuna eklenmez.",
       ],
     },
     alacaklar: {
