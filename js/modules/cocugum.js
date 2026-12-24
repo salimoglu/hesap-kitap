@@ -1,1315 +1,451 @@
-/* cocugum.js — doğan çocuğa takılan takı ve verilen paralar */
+/* cocugum.js — Çocuğum: çocuk çocuk takılan altınlar ve verilen paralar */
 var CocugumModule = (function () {
+  "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var _kayitlar = [];
-  var _cocuklar = [];
-  var _aktifCocukId = "";
-  var _aktif = null;
-  var _cocukDuzenle = null;
-  var _gramFiyat = 0;
-  var _initPromise = null;
-  var _modalKoruma = 0;
-  var _filtre = "tumu";
-  var LS_KEY = "hk-cocugum";
-
-  var CG_GRAM = { gram: 1, ceyrek: 1.75, yarim: 3.5, tam: 7, ata: 7.2, bilezik: 1 };
-  var CG_LABEL = { gram: "Gram", ceyrek: "Çeyrek", yarim: "Yarım", tam: "Tam", ata: "Ata", bilezik: "Bilezik" };
-  var CG_TURLER = ["gram", "ceyrek", "yarim", "tam", "ata", "bilezik"];
-  var CG_CINSIYET = {
-    erkek: { id: "erkek", emoji: "\uD83D\uDC66", label: "Erkek" },
-    kiz: { id: "kiz", emoji: "\uD83D\uDC67", label: "Kız" }
-  };
-
-  var ALTIN_FIYAT_URLS = [
-    "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json",
-    "https://latest.currency-api.pages.dev/v1/currencies/xau.json"
+  /* Bilezik tartıyla yazılır: 1 adet, miktar gramdır */
+  var TURLER = [
+    { key: "gram", label: "Gram", gram: 1 },
+    { key: "ceyrek", label: "Çeyrek", gram: 1.75 },
+    { key: "yarim", label: "Yarım", gram: 3.5 },
+    { key: "tam", label: "Tam", gram: 7 },
+    { key: "ata", label: "Ata", gram: 7.2 },
+    { key: "bilezik", label: "Bilezik", gram: 1 }
   ];
-  var TROY_ONS_GRAM = 31.1034768;
+  var CINSLER = [{ key: "altin", label: "Altın" }, { key: "para", label: "Para" }];
+  var CINSIYETLER = [{ key: "erkek", label: "👦 Erkek", simge: "👦" }, { key: "kiz", label: "👧 Kız", simge: "👧" }];
+  var FIYAT_ADRESLERI = ["https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json", "https://latest.currency-api.pages.dev/v1/currencies/xau.json"];
+  var ONS_GRAM = 31.1034768, ARA_ESIK = 8, ILK_SATIR = 8, LS_KEY = "hk-cocugum";
 
-  function para(n) {
-    return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /* Kayıt: {id, kisi, tarih, cins: "altin" | "para", cocukId, eklendi} + altında {tur, adet, gram}, parada {tutar} */
+  var _kayitlar = [], _cocuklar = [], _uid = null, _nesil = 0, _ara = "";
+  /* _fiyatDurum: "" | "bekle" | "hata" */
+  var _gramTL = 0, _fiyatDurum = "";
+  /* Bütün satırları açılan çocuklar */
+  var _tumu = {};
+  /* Açık form: {tur: "hediye" | "cocuk", id, cid, secim} */
+  var _form = null, _modalKoruma = 0, _arkaBasildi = false;
+
+  /* —— Yazım —— */
+  function ondalik(n) { return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  /** Toplamlarda kuruş yazılmaz */
+  function lira(n) { return Math.round(n || 0).toLocaleString("tr-TR") + " TL"; }
+  /** Verilen para: kuruş varsa yazılır */
+  function para(n) { return (n % 1 ? ondalik(n) : Number(n).toLocaleString("tr-TR")) + " TL"; }
+  function sayi(n) { return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }); }
+  function kucuk(s) { return String(s || "").trim().toLocaleLowerCase("tr-TR"); }
+  function tarihYaz(t) { return t ? t.split("-").reverse().join(".") : ""; }
+  function yuvarla(n) { return Math.round(n * 100) / 100; }
+  function no(v) { return parseFloat(v) || 0; }
+  function kimlik(on) { return on + Date.now() + "_" + Math.random().toString(36).substr(2, 5); }
+  /** 1.500,50 / 1500.5 / 1.500 — Türkçe tutar yazımı. */
+  function tutarOku(v) {
+    var s = String(v || "").replace(/\s/g, "");
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
+    else if (s.indexOf(",") >= 0) s = s.replace(/,/g, "");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    var n = Number(s);
+    return isFinite(n) ? yuvarla(n) : 0;
   }
-  function agr(n) {
-    return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /** Miktarda nokta da virgül de ondalıktır: 9.90 = 9,90 */
+  function miktarOku(v) {
+    var n = Number(String(v || "").replace(/\s/g, "").replace(",", "."));
+    return isFinite(n) ? n : 0;
   }
-  function esc(v) {
-    return String(v == null ? "" : v)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+
+  /* —— Kayıt düzeni —— */
+  function turBul(key) { return TURLER.find(function (x) { return x.key === key; }); }
+  /** 3 × 7,2 = 21,6; kayan nokta artığı kalmaz */
+  function gramYap(tur, miktar) { return Math.round(turBul(tur).gram * miktar * 1e4) / 1e4; }
+  function bul(id) { return _kayitlar.find(function (x) { return x.id === id; }); }
+  function cocukBul(id) { return _cocuklar.find(function (x) { return x.id === id; }); }
+  function paraMi(k) { return k.cins === "para"; }
+  function simge(c) { return CINSIYETLER[c.cinsiyet === "kiz" ? 1 : 0].simge; }
+  /** Çocuğun hediyeleri; "" çocuğu belli olmayanlardır */
+  function hediyeler(cid, liste) {
+    return liste.filter(function (k) { return cid ? k.cocukId === cid : !cocukBul(k.cocukId); });
   }
-  function uid() {
-    return "cg" + Date.now() + "_" + Math.random().toString(36).substr(2, 5);
-  }
-  function kayitSira(k) {
-    if (!k) return 0;
-    var n = Number(k.eklendi);
-    if (n > 0) return n;
+  function ekSira(k) {
     var m = String(k.id || "").match(/^cg(\d+)/);
-    return m ? parseInt(m[1], 10) || 0 : 0;
+    return no(k.eklendi) || (m ? Number(m[1]) : 0);
   }
-  function cocukUid() {
-    return "cc" + Date.now() + "_" + Math.random().toString(36).substr(2, 5);
+  function sirala() {
+    /* Yeni tarih üstte, tarihsizler sonda */
+    _kayitlar.sort(function (a, b) { return b.tarih.localeCompare(a.tarih) || ekSira(b) - ekSira(a); });
+    _cocuklar.sort(function (a, b) { return a.ad.localeCompare(b.ad, "tr"); });
   }
-  function cinsiyetNorm(v) {
-    return v === "kiz" ? "kiz" : "erkek";
-  }
-  function cinsiyetBilgi(v) {
-    return CG_CINSIYET[cinsiyetNorm(v)] || CG_CINSIYET.erkek;
-  }
-  function cocukBul(id) {
-    if (!id) return null;
-    return _cocuklar.find(function (c) { return c.id === id; }) || null;
-  }
-  function cocukEtiket(c) {
-    if (!c) return "—";
-    return cinsiyetBilgi(c.cinsiyet).emoji + " " + (c.ad || "Çocuk");
-  }
-  function cocukNormalize(row, key) {
-    if (!row || typeof row !== "object") return null;
-    var ad = String(row.ad || row.isim || row.adSoyad || "").trim();
-    if (!ad && row.kisi) ad = String(row.kisi).trim();
-    if (!ad) return null;
-    return {
-      id: row.id || key || cocukUid(),
-      ad: ad.slice(0, 40),
-      cinsiyet: cinsiyetNorm(row.cinsiyet || row.gender)
-    };
-  }
-  function cocukListeyeCevir(v) {
-    var out = [];
-    if (!v) return out;
-    if (Array.isArray(v)) {
-      v.forEach(function (row, i) {
-        var n = cocukNormalize(row, row && row.id ? row.id : "cc-arr-" + i);
-        if (n) out.push(n);
-      });
-      return out;
-    }
-    if (typeof v === "object") {
-      Object.keys(v).forEach(function (key) {
-        if (key === "kayitlar" || key === "v") return;
-        var n = cocukNormalize(v[key], key);
-        if (n) out.push(n);
-      });
-    }
-    return out;
-  }
-  function cocuklariSirala() {
-    _cocuklar.sort(function (a, b) {
-      return (a.ad || "").localeCompare(b.ad || "", "tr");
-    });
-  }
-  function aktifCocukSec(id) {
-    if (id === "tumu" || id === "diger") {
-      _aktifCocukId = id;
-      return;
-    }
-    if (id && cocukBul(id)) {
-      _aktifCocukId = id;
-      return;
-    }
-    _aktifCocukId = "";
-  }
-  function atanmamisKayitlariIlkCocugaBagla(cocukId) {
-    if (!cocukId) return;
-    var degisti = false;
-    _kayitlar.forEach(function (k) {
-      if (k && !k.cocukId) {
-        k.cocukId = cocukId;
-        degisti = true;
-      }
-    });
-    return degisti;
-  }
-  function bugun() {
-    var d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function tarihFmt(t) {
-    if (!t) return "";
-    var p = t.split("-");
-    return p[2] + "." + p[1] + "." + p[0];
-  }
-  function turEtiket(tur) {
-    if (tur === "bilezik") return "Bilezik";
-    var g = CG_GRAM[tur] || 0;
-    return (CG_LABEL[tur] || tur) + " (" + agr(g) + " gr)";
-  }
-  function kayitGram(k) {
-    if (!k || k.cins === "para") return 0;
-    if (k.tur === "bilezik") return parseFloat(k.gram) || parseFloat(k.adet) || 0;
-    return (CG_GRAM[k.tur] || 0) * (parseFloat(k.adet) || 0);
-  }
-  function kayitTutar(k) {
-    if (!k || k.cins !== "para") return 0;
-    return parseFloat(k.tutar) || 0;
-  }
-  function kayitGuncel(k) {
-    if (!k) return 0;
-    if (k.cins === "para") return kayitTutar(k);
-    return _gramFiyat > 0 ? kayitGram(k) * _gramFiyat : 0;
-  }
-  function turSecenekHtml(secili) {
-    var h = "";
-    CG_TURLER.forEach(function (t) {
-      h += '<option value="' + t + '"' + (secili === t ? " selected" : "") + ">" + esc(turEtiket(t)) + "</option>";
-    });
-    return h;
-  }
-
-  async function gramFiyatYukle() {
-    _gramFiyat = 0;
-    if (typeof fbAltinFiyatOku === "function") {
-      try {
-        var cached = await fbAltinFiyatOku();
-        if (cached && cached > 0) _gramFiyat = cached;
-      } catch (e) {}
-    } else if (typeof window._fbDb !== "undefined" && window._fbDb) {
-      try {
-        var v = parseFloat(await fbRtdbOku("altin_guncel_fiyat"));
-        if (v && v > 0) _gramFiyat = v;
-      } catch (e) {}
-    }
-    if (_gramFiyat <= 0) _gramFiyat = await gramFiyatCek();
-    if (_gramFiyat > 0 && typeof fbAltinFiyatCacheYaz === "function") fbAltinFiyatCacheYaz(_gramFiyat);
-    return _gramFiyat;
-  }
-
-  async function gramFiyatCek() {
-    var i, r, d, x, tryPerOz, gram;
-    for (i = 0; i < ALTIN_FIYAT_URLS.length; i++) {
-      try {
-        r = await fetch(ALTIN_FIYAT_URLS[i], { cache: "no-store" });
-        if (!r.ok) continue;
-        d = await r.json();
-        x = d && d.xau;
-        if (!x || typeof x !== "object") continue;
-        tryPerOz = parseFloat(x.try);
-        if (isFinite(tryPerOz) && tryPerOz > 100) {
-          gram = tryPerOz / TROY_ONS_GRAM;
-          _gramFiyat = gram;
-          return gram;
-        }
-      } catch (e) {}
-    }
-    return _gramFiyat || 0;
-  }
-
-  async function gramFiyatKaydet(f) {
-    if (!(f > 0) || typeof window._fbDb === "undefined" || !window._fbDb) return;
-    try {
-      var ref = typeof fbRtdbRef === "function" ? fbRtdbRef("altin_guncel_fiyat") : null;
-      if (ref) await ref.set(f);
-      if (typeof fbAltinFiyatCacheYaz === "function") fbAltinFiyatCacheYaz(f);
-    } catch (e) {}
-  }
-
-  function kayitNormalize(row, key) {
-    if (!row || typeof row !== "object") return null;
-    if ((row.ad || row.cinsiyet) && !row.kisi && !row.tarih && row.tutar == null && !row.tur && !row.cins) return null;
-    var k = Object.assign({}, row);
-    if (!k.id) k.id = key || uid();
-    k.kisi = k.kisi || "";
-    k.tarih = k.tarih || "";
-    k.cocukId = k.cocukId || k.cocuk || "";
-    k.eklendi = kayitSira(k);
-    k.cins = k.cins === "para" ? "para" : "altin";
-    if (k.cins === "para") {
-      k.tutar = parseFloat(k.tutar) || 0;
-      delete k.tur;
-      delete k.adet;
-      delete k.gram;
-    } else {
-      k.tur = CG_TURLER.indexOf(k.tur) >= 0 ? k.tur : "ceyrek";
-      if (k.tur === "bilezik") {
-        k.gram = parseFloat(k.gram != null ? k.gram : k.adet) || 0;
-        k.adet = 1;
-      } else {
-        k.adet = parseFloat(k.adet) || 1;
-        k.gram = kayitGram(k);
-      }
-      delete k.tutar;
+  function kayitDuzelt(r, key) {
+    if (!r || typeof r !== "object") return null;
+    /* Eski düzende çocuklar da bu listedeydi */
+    if ((r.ad || r.cinsiyet) && !r.kisi && !r.tarih && r.tutar == null && !r.tur && !r.cins) return null;
+    var k = { id: r.id || key, kisi: String(r.kisi || ""), tarih: String(r.tarih || ""), cins: r.cins === "para" ? "para" : "altin", cocukId: r.cocukId || r.cocuk || "" };
+    k.eklendi = ekSira({ id: k.id, eklendi: r.eklendi });
+    if (paraMi(k)) k.tutar = no(r.tutar);
+    else {
+      k.tur = turBul(r.tur) ? r.tur : "ceyrek";
+      k.adet = k.tur === "bilezik" ? 1 : no(r.adet) || 1;
+      k.gram = k.tur === "bilezik" ? no(r.gram != null ? r.gram : r.adet) : gramYap(k.tur, k.adet);
     }
     return k;
   }
+  function cocukDuzelt(r, key) {
+    var ad = r && typeof r === "object" ? String(r.ad || r.isim || r.adSoyad || r.kisi || "").trim() : "";
+    return ad ? { id: r.id || key, ad: ad.slice(0, 40), cinsiyet: (r.cinsiyet || r.gender) === "kiz" ? "kiz" : "erkek" } : null;
+  }
+  /** Buluttaki ya da cihazdaki liste veya nesne → düzgün kayıtlar */
+  function listele(v, duzelt, on) {
+    if (!v || typeof v !== "object") return [];
+    return Object.keys(v).filter(function (key) { return ["cocuklar", "kayitlar", "v", "aktifCocukId"].indexOf(key) < 0; })
+      .map(function (key) { return duzelt(v[key], Array.isArray(v) ? on + "-arr-" + key : key); }).filter(Boolean);
+  }
+  /** En eski düzende kayıtlar ve çocuklar tek nesnedeydi */
+  function kayitListesi(v) { return listele(v && !Array.isArray(v) && (v.kayitlar || v.cocuklar) ? v.kayitlar : v, kayitDuzelt, "cg"); }
+  function cocukListesi(v) { return listele(v, cocukDuzelt, "cc"); }
 
-  function sariliVeriMi(v) {
-    return !!(v && typeof v === "object" && !Array.isArray(v) && (v.kayitlar || v.cocuklar));
+  function neYaz(k) {
+    if (paraMi(k)) return para(k.tutar);
+    if (k.tur === "bilezik") return "Bilezik " + sayi(k.gram) + " gr";
+    return k.tur === "gram" ? sayi(k.gram) + " gr altın" : sayi(k.adet) + " × " + turBul(k.tur).label;
+  }
+  function topla(liste) {
+    var t = { gram: 0, para: 0 };
+    liste.forEach(function (k) { if (paraMi(k)) t.para += k.tutar; else t.gram += k.gram; });
+    t.deger = t.gram * _gramTL + t.para;
+    /* Altının fiyatı bilinmeden toplam yazılmaz */
+    t.toplam = t.gram > 0 && !_gramTL ? "—" : lira(t.deger);
+    t.ozet = [t.gram > 0 ? ondalik(t.gram) + " gr altın" : "", t.para > 0 ? lira(t.para) + " para" : ""].filter(Boolean).join(" · ");
+    return t;
   }
 
-  function listeyeCevir(v) {
-    var out = [];
-    if (!v) return out;
-    if (sariliVeriMi(v)) return listeyeCevir(v.kayitlar);
-    if (Array.isArray(v)) {
-      v.forEach(function (row, i) {
-        var n = kayitNormalize(row, row && row.id ? row.id : "cg-arr-" + i);
-        if (n) out.push(n);
-      });
-      return out;
-    }
-    if (typeof v === "object") {
-      Object.keys(v).forEach(function (key) {
-        if (key === "cocuklar" || key === "kayitlar" || key === "v" || key === "aktifCocukId") return;
-        var n = kayitNormalize(v[key], key);
-        if (n) out.push(n);
-      });
-    }
-    return out;
+  /* —— Bulut ve cihazdaki yedek —— */
+  function yerelOku() {
+    try { return JSON.parse(localStorage.getItem(hkYerelAnahtar(LS_KEY))) || {}; } catch (e) { return {}; }
   }
-
-  function yerelPaketOku() {
-    try {
-      var raw = localStorage.getItem(hkYerelAnahtar(LS_KEY));
-      if (!raw) return { kayitlar: [], cocuklar: [], aktifCocukId: "" };
-      var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return { kayitlar: listeyeCevir(parsed), cocuklar: [], aktifCocukId: "" };
-      }
-      return {
-        kayitlar: listeyeCevir(parsed && parsed.kayitlar != null ? parsed.kayitlar : parsed),
-        cocuklar: cocukListeyeCevir(parsed && parsed.cocuklar),
-        aktifCocukId: parsed && parsed.aktifCocukId ? String(parsed.aktifCocukId) : ""
-      };
-    } catch (e) {
-      return { kayitlar: [], cocuklar: [], aktifCocukId: "" };
-    }
-  }
-
   function yerelYaz() {
-    try {
-      localStorage.setItem(hkYerelAnahtar(LS_KEY), JSON.stringify({
-        v: 2,
-        kayitlar: _kayitlar,
-        cocuklar: _cocuklar,
-        aktifCocukId: _aktifCocukId
-      }));
-    } catch (e) {
-      console.warn("[Cocugum] yerel yazılamadı", e);
+    try { localStorage.setItem(hkYerelAnahtar(LS_KEY), JSON.stringify({ v: 2, kayitlar: _kayitlar, cocuklar: _cocuklar })); } catch (e) { console.warn("[Cocugum] yerel", e); }
+  }
+  async function yukle() {
+    var kim = hkYerelUid(), nesil = ++_nesil, yerel = yerelOku(), v = null, c = null;
+    if (kim !== _uid) {
+      /* Başka hesabın kayıtları kalmaz */
+      _uid = kim;
+      _kayitlar = [];
+      _cocuklar = [];
+      _ara = "";
+      _tumu = {};
+      _gramTL = 0;
     }
-  }
-
-  async function fbHazirBekle() {
-    if (typeof window._fbReady !== "undefined" && window._fbReady && typeof window._fbReady.then === "function") {
-      try {
-        await Promise.race([
-          window._fbReady,
-          new Promise(function (r) {
-            setTimeout(r, 2500);
-          })
-        ]);
-      } catch (e) {}
-    }
-  }
-
-  function fbKullaniciVarMi() {
     try {
-      if (typeof fbMevcutKullanici === "function") {
-        var u = fbMevcutKullanici();
-        return !!(u && !u.isAnonymous);
+      if (window._fbDb) {
+        v = await fbRtdbOku("cocugum");
+        c = await fbRtdbOku("cocugum_cocuklar");
       }
-    } catch (e) {}
-    return false;
-  }
-
-  async function fbYukle() {
-    await fbHazirBekle();
-    if (!window._fbDb || typeof fbRtdbOku !== "function") return false;
-    try {
-      var v = await fbRtdbOku("cocugum");
-      var vCocuk = await fbRtdbOku("cocugum_cocuklar");
-      var yerel = yerelPaketOku();
-      var liste = listeyeCevir(v);
-      var cocuklar = cocukListeyeCevir(vCocuk);
-      if (sariliVeriMi(v) && !cocuklar.length) {
-        cocuklar = cocukListeyeCevir(v.cocuklar);
-      }
-      if (!liste.length && yerel.kayitlar.length) liste = yerel.kayitlar;
-      if (!cocuklar.length && yerel.cocuklar.length) cocuklar = yerel.cocuklar;
-      if (liste.length > 0 || cocuklar.length > 0) {
-        _kayitlar = liste;
-        _cocuklar = cocuklar;
-        cgSirala();
-        cocuklariSirala();
-        aktifCocukSec(yerel.aktifCocukId);
-        yerelYaz();
-        return true;
-      }
-      return false;
     } catch (e) {
       console.error("[Cocugum] yukle", e);
-      return false;
     }
+    /* Beklerken kayıt yapıldıysa ya da hesap değiştiyse eski liste üstüne yazılmaz */
+    if (nesil !== _nesil || hkYerelUid() !== kim) return;
+    var kayitlar = kayitListesi(v), cocuklar = cocukListesi(c);
+    if (!cocuklar.length && v) cocuklar = cocukListesi(v.cocuklar);
+    /* Okunamayan bulut da boş görünür; cihazdaki yedek kullanılır */
+    _kayitlar = kayitlar.length ? kayitlar : kayitListesi(yerel);
+    _cocuklar = cocuklar.length ? cocuklar : cocukListesi(yerel.cocuklar);
+    sirala();
+    if (_kayitlar.length || _cocuklar.length) yerelYaz();
+    try { _gramTL = (await fbAltinFiyatOku()) || _gramTL; } catch (e2) {}
   }
-
-  function cgSirala() {
-    _kayitlar.sort(function (a, b) {
-      var ta = a.tarih || "";
-      var tb = b.tarih || "";
-      if (ta !== tb) {
-        if (!ta) return 1;
-        if (!tb) return -1;
-        return tb.localeCompare(ta);
-      }
-      return kayitSira(b) - kayitSira(a);
-    });
+  function nesne(liste) {
+    var o = {};
+    liste.forEach(function (x) { o[x.id] = x; });
+    return o;
   }
-
-  async function fbKaydet() {
+  async function kaydet() {
+    _nesil++;
     yerelYaz();
-    await fbHazirBekle();
-    if (!window._fbDb || typeof fbRtdbRef !== "function") return false;
-    if (!fbKullaniciVarMi()) {
-      console.warn("[Cocugum] oturum yok; veri yerelde saklandı");
-      return false;
-    }
+    if (!window._fbDb) return;
+    var kayitlar = nesne(_kayitlar), cocuklar = nesne(_cocuklar);
     try {
-      var obj = {};
-      _kayitlar.forEach(function (k) {
-        if (!k || !k.id) return;
-        obj[k.id] = k;
-      });
-      var cocukObj = {};
-      _cocuklar.forEach(function (c) {
-        if (!c || !c.id) return;
-        cocukObj[c.id] = { id: c.id, ad: c.ad, cinsiyet: c.cinsiyet };
-      });
-      var ref = fbRtdbRef("cocugum");
-      var refCocuk = typeof fbRtdbRef === "function" ? fbRtdbRef("cocugum_cocuklar") : null;
-      if (!ref) {
-        console.warn("[Cocugum] FB ref yok; veri yerelde saklandı");
-        return false;
-      }
-      await ref.set(obj);
-      if (refCocuk) await refCocuk.set(cocukObj);
-      return true;
+      await Promise.all([fbRtdbRef("cocugum").set(kayitlar), fbRtdbRef("cocugum_cocuklar").set(cocuklar)]);
     } catch (e) {
       console.error("[Cocugum] kaydet", e);
-      return false;
     }
   }
-
-  function formCins() {
-    var aktif = document.querySelector(".cg-cins-btn.active");
-    return aktif && aktif.dataset.cins === "para" ? "para" : "altin";
+  function kaydetVeCiz() {
+    sirala();
+    render();
+    return kaydet();
   }
-
-  function formTurBilezikMi() {
-    return (($("cg-tur") || {}).value || "") === "bilezik";
-  }
-
-  function formGramOnizleme() {
-    var el = $("cg-gram-oniz");
-    if (!el) return;
-    if (formCins() === "para") {
-      el.textContent = "—";
-      return;
+  async function fiyatCek() {
+    if (_fiyatDurum === "bekle") return;
+    var kim = hkYerelUid(), yeni = 0, onceki = _gramTL;
+    _fiyatDurum = "bekle";
+    render();
+    for (var i = 0; i < FIYAT_ADRESLERI.length && !yeni; i++) {
+      try {
+        var r = await fetch(FIYAT_ADRESLERI[i], { cache: "no-store" });
+        var ons = r.ok ? parseFloat((await r.json()).xau.try) : 0;
+        if (ons > 100) yeni = ons / ONS_GRAM;
+      } catch (e) {}
     }
-    var tur = ($("cg-tur") || {}).value || "ceyrek";
-    var miktar = parseFloat(($("cg-miktar") || {}).value) || 0;
-    var gr = tur === "bilezik" ? miktar : (CG_GRAM[tur] || 0) * miktar;
-    el.textContent = agr(gr) + " gr";
-  }
-
-  function cinsGoster(cins) {
-    document.querySelectorAll(".cg-cins-btn").forEach(function (b) {
-      b.classList.toggle("active", b.dataset.cins === cins);
-    });
-    var altinAlan = $("cg-altin-alan");
-    var paraAlan = $("cg-para-alan");
-    var oniz = $("cg-gram-oniz-wrap");
-    if (altinAlan) altinAlan.classList.toggle("hidden", cins !== "altin");
-    if (paraAlan) paraAlan.classList.toggle("hidden", cins !== "para");
-    if (oniz) oniz.classList.toggle("hidden", cins !== "altin");
-    if (cins === "altin") miktarEtiketGuncelle();
-  }
-
-  function miktarEtiketGuncelle() {
-    var lbl = $("cg-miktar-label");
-    var inp = $("cg-miktar");
-    var bilezik = formTurBilezikMi();
-    if (lbl) lbl.textContent = bilezik ? "Gram" : "Adet";
-    if (inp) {
-      inp.placeholder = bilezik ? "9.90" : "1";
-      inp.min = bilezik ? "0.01" : "0.01";
-    }
-    formGramOnizleme();
-  }
-
-  function modalAcikMi() {
-    var m = $("cg-modal");
-    return !!(m && !m.classList.contains("hidden"));
-  }
-
-  function detayAcikMi() {
-    var m = $("cg-detay-modal");
-    return !!(m && !m.classList.contains("hidden"));
-  }
-
-  function cocukModalAcikMi() {
-    var m = $("cg-cocuk-modal");
-    return !!(m && !m.classList.contains("hidden"));
-  }
-
-  function herhangiModalAcikMi() {
-    return modalAcikMi() || detayAcikMi() || cocukModalAcikMi();
-  }
-
-  function ozetDegerYazi(oz) {
-    var top = (oz && oz.altinGuncel || 0) + (oz && oz.para || 0);
-    return {
-      gram: agr(oz && oz.gram) + " gr",
-      taki: _gramFiyat > 0 ? para(oz && oz.altinGuncel) + " TL" : "—",
-      para: para(oz && oz.para) + " TL",
-      toplam: (_gramFiyat > 0 || (oz && oz.para > 0)) ? para(top) + " TL" : "—",
-      kayit: String(oz && oz.kayit || 0)
-    };
-  }
-
-  function ozetListeForSatir(id) {
-    if (id === "tumu") return _kayitlar;
-    if (id === "diger" || !id) return cocukKayitlari("");
-    return cocukKayitlari(id);
-  }
-
-  function fiyatGosterGuncelle() {
-    var fiyatEl = $("cg-fiyat-val");
-    if (fiyatEl) fiyatEl.textContent = _gramFiyat > 0 ? para(_gramFiyat) + " TL" : "…";
-    document.querySelectorAll(".cg-kart[data-cocuk-id]").forEach(function (kart) {
-      var y = ozetDegerYazi(ozetHesapla(ozetListeForSatir(kart.getAttribute("data-cocuk-id"))));
-      var gram = kart.querySelector('[data-oz="gram"]');
-      var taki = kart.querySelector('[data-oz="taki"]');
-      var paraEl = kart.querySelector('[data-oz="para"]');
-      var toplam = kart.querySelector('[data-oz="toplam"]');
-      if (gram) gram.textContent = y.gram;
-      if (taki) taki.textContent = y.taki;
-      if (paraEl) paraEl.textContent = y.para;
-      if (toplam) toplam.textContent = y.toplam;
-    });
-    formGramOnizleme();
-  }
-
-  function cocukKayitlari(cocukId) {
-    if (!cocukId) {
-      return _kayitlar.filter(function (k) { return !k.cocukId || !cocukBul(k.cocukId); });
-    }
-    return _kayitlar.filter(function (k) { return k.cocukId === cocukId; });
-  }
-
-  function filtrelenmis() {
-    var kaynak;
-    if (!_cocuklar.length || _aktifCocukId === "tumu") kaynak = _kayitlar.slice();
-    else if (_aktifCocukId === "diger") kaynak = cocukKayitlari("");
-    else kaynak = cocukKayitlari(_aktifCocukId);
-    if (_filtre === "altin") return kaynak.filter(function (k) { return k.cins !== "para"; });
-    if (_filtre === "para") return kaynak.filter(function (k) { return k.cins === "para"; });
-    return kaynak;
-  }
-
-  function ozetHesapla(liste) {
-    var topGram = 0, paraToplam = 0, altinSayi = 0, paraSayi = 0;
-    liste.forEach(function (k) {
-      if (k.cins === "para") {
-        paraToplam += kayitTutar(k);
-        paraSayi += 1;
-      } else {
-        topGram += kayitGram(k);
-        altinSayi += 1;
+    _fiyatDurum = yeni ? "" : "hata";
+    if (yeni) {
+      _gramTL = yeni;
+      fbAltinFiyatCacheYaz(yeni);
+      /* Küçük oynamalar buluta yazılmaz */
+      if (window._fbDb && hkYerelUid() === kim && (!onceki || Math.abs(yeni - onceki) > 50)) {
+        fbRtdbRef("altin_guncel_fiyat").set(yeni).catch(function (e) { console.error("[Cocugum] fiyat", e); });
       }
-    });
-    return {
-      gram: topGram,
-      para: paraToplam,
-      altinGuncel: _gramFiyat > 0 ? topGram * _gramFiyat : 0,
-      altinSayi: altinSayi,
-      paraSayi: paraSayi,
-      kayit: liste.length
-    };
-  }
-
-  function guvenliRender() {
-    if (herhangiModalAcikMi()) {
-      fiyatGosterGuncelle();
-      return;
     }
     render();
+    formYenile();
   }
 
-  function miktarGoster(k) {
-    if (k.cins === "para") return para(kayitTutar(k)) + " TL";
-    if (k.tur === "bilezik") return agr(kayitGram(k)) + " gr";
-    var adet = parseFloat(k.adet) || 1;
-    return agr(adet) + " × " + (CG_LABEL[k.tur] || k.tur);
+  /* —— Ekran —— */
+  function satirHtml(k) {
+    return '<button type="button" class="al-taksit" data-is="hediye" data-id="' + hkEsc(k.id) + '" title="Düzenle"><span class="bk-kalem-ad"><b>' + hkEsc(k.kisi || "—") + "</b><span>" + hkEsc(tarihYaz(k.tarih)) +
+      '</span></span><span class="al-tutar"><span class="' + (paraMi(k) ? "cg-para" : "cg-altin") + '">' + neYaz(k) + "</span>" + (!paraMi(k) && _gramTL > 0 ? '<span class="at-gr">bugün ' + lira(k.gram * _gramTL) + "</span>" : "") + "</span></button>";
   }
-
-  function turGoster(k) {
-    if (k.cins === "para") return "Para";
-    return turEtiket(k.tur);
+  /** c yoksa çocuğu belli olmayan hediyeler */
+  function cocukHtml(c, liste, tek) {
+    var cid = c ? c.id : "", hepsi = _ara || _tumu[cid] || liste.length <= ILK_SATIR + 1, t = topla(liste);
+    var alt = !liste.length ? "Henüz hediye yok" : tek ? liste.length + " hediye" : t.ozet;
+    var ad = '<span class="ar-emoji" aria-hidden="true">' + (c ? simge(c) : "🎁") + '</span><span class="bk-kalem-ad"><b>' + (c ? hkEsc(c.ad) + ' <i aria-hidden="true">✎</i>' : "Çocuğu seçilmemiş") + "</b><span>" + alt + "</span></span>";
+    var h = '<section class="bk-kutu"><div class="ar-bas">' + (c ? '<button type="button" class="cg-ad" data-is="cocuk" data-id="' + hkEsc(cid) + '" title="Çocuğu düzenle">' + ad + "</button>" : ad) +
+      (tek || !liste.length ? "" : '<span class="al-tutar">' + t.toplam + "</span>") +
+      (c ? '<button type="button" class="al-ekle" data-is="hediye" data-cid="' + hkEsc(cid) + '" title="Hediye ekle" aria-label="' + hkEsc(c.ad) + ': hediye ekle">+</button>' : "") + "</div>";
+    if (liste.length) h += '<div class="kr-ic">' + (hepsi ? liste : liste.slice(0, ILK_SATIR)).map(satirHtml).join("") + "</div>";
+    if (!hepsi) h += '<button type="button" class="bk-daha" data-is="tumu" data-cid="' + hkEsc(cid) + '">Tümünü göster (' + liste.length + ")</button>";
+    return h + "</section>";
   }
-
+  /** Aramadaki her kelime kaydın bir yerinde geçmelidir: "teyze çeyrek" */
+  function aranan(k) {
+    var c = cocukBul(k.cocukId), metin = kucuk([k.kisi, tarihYaz(k.tarih), neYaz(k), paraMi(k) ? "para" : "altın", c ? c.ad : ""].join(" "));
+    return kucuk(_ara).split(/\s+/).every(function (s) { return metin.indexOf(s) >= 0; });
+  }
+  function listeHtml() {
+    var liste = _ara ? _kayitlar.filter(aranan) : _kayitlar, h = "", sahipsiz = hediyeler("", liste);
+    if (_ara) {
+      var t = topla(liste);
+      h += '<p class="bk-not at-bulunan">' + (liste.length ? "<b>" + liste.length + " hediye</b> · " + t.ozet + (t.gram > 0 && _gramTL > 0 ? " · toplam " + t.toplam : "") : "Aramaya uyan hediye yok.") + "</p>";
+    }
+    var tek = _cocuklar.length + (hediyeler("", _kayitlar).length ? 1 : 0) === 1;
+    _cocuklar.forEach(function (c) {
+      var l = hediyeler(c.id, liste);
+      if (l.length || !_ara) h += cocukHtml(c, l, tek);
+    });
+    return h + (sahipsiz.length ? cocukHtml(null, sahipsiz, tek) : "");
+  }
+  function fiyatHtml() {
+    var metin = _fiyatDurum === "bekle" && !_gramTL ? "…" : _gramTL > 0 ? ondalik(_gramTL) + " TL" : "Alınamadı";
+    return '<button type="button" class="at-fiyat" data-is="fiyat" title="Fiyatı yenile"' + (_fiyatDurum === "bekle" ? " disabled" : "") + "><span>" + (_fiyatDurum === "hata" && _gramTL > 0 ? "Yenilenemedi" : "Gram fiyatı") +
+      ' <i aria-hidden="true">↻</i></span><b>' + metin + "</b></button>";
+  }
+  function ekranHtml() {
+    if (!_kayitlar.length && !_cocuklar.length) {
+      return '<section class="bk-kutu ar-bos"><span aria-hidden="true">👶</span><p>Çocuğunuza takılan altınları ve verilen paraları kim, ne zaman, ne verdi diye yazın.</p><button type="button" class="btn-primary" data-is="cocuk">+ Çocuk ekle</button></section>';
+    }
+    var t = topla(_kayitlar), h = "";
+    if (_kayitlar.length) {
+      h += '<section class="bk-kutu"><div class="al-ozet"><div><div class="bk-ozet-l">Takılan altın</div><div class="al-ozet-t cg-altin"><span>' + ondalik(t.gram) + " gr</span></div>" +
+        (_gramTL > 0 ? '<div class="bk-ozet-l">bugün ' + lira(t.gram * _gramTL) + "</div>" : "") + "</div>" +
+        '<div><div class="bk-ozet-l">Verilen para</div><div class="al-ozet-t cg-para"><span>' + lira(t.para) + "</span></div></div></div>" +
+        '<div class="bk-uclu at-uclu"><div><span>Toplam değeri</span><b>' + t.toplam + "</b></div><div><span>Hediye</span><b>" + _kayitlar.length + "</b></div>" + fiyatHtml() + "</div></section>";
+    }
+    if (_ara || _kayitlar.length > ARA_ESIK) {
+      h += '<input type="search" id="cg-ara" class="field-input al-ara" placeholder="Ara: kişi, çeyrek, para, 2025" aria-label="Hediyelerde ara" autocomplete="off" value="' + hkEsc(_ara) + '"/>';
+    }
+    return h + '<div class="al-govde" id="cg-liste">' + listeHtml() + '</div><div class="cg-dip"><button type="button" class="bk-link" data-is="cocuk">+ Çocuk ekle</button></div>';
+  }
   function render() {
     var c = $("cocugum-container");
     if (!c) return;
-
-    var h = '<div class="va-wrap cg-wrap">';
-    h += '<div class="cg-arac">';
-    h += '<div class="va-fiyat-satir">';
-    h += '<span class="va-fiyat-label">Gram</span>';
-    h += '<span class="va-fiyat-val" id="cg-fiyat-val">' + (_gramFiyat > 0 ? para(_gramFiyat) + " TL" : "…") + "</span>";
-    h += '<button type="button" class="va-fiyat-btn" id="cg-fiyat-guncelle" title="Fiyatı güncelle">&#8635;</button>';
-    h += "</div>";
-    h += '<div class="cg-arac-sag">';
-    h += '<button type="button" class="cg-cocuk-ekle" id="cg-cocuk-ekle">+ Çocuk</button>';
-    h += '<button type="button" class="va-ekle-btn" id="cg-ekle-btn">+ Hediye</button>';
-    h += "</div></div>";
-    h += ozetKartlarHtml();
-    h += detayPanelHtml();
-
-    h += '<div class="bk-modal-overlay hidden" id="cg-modal"><div class="modal-box va-form-modal">';
-    h += '<div class="modal-header"><h2 class="modal-title" id="cg-modal-baslik">Çocuğum</h2>';
-    h += '<button type="button" class="modal-close" id="cg-modal-kapat">&#10005;</button></div>';
-    h += '<div class="modal-body va-form-body">';
-    h += cocukFormSecimHtml();
-    h += '<div class="va-form-cift">';
-    h += '<div class="field-group"><label class="field-label">Kişi</label>';
-    h += '<input type="text" id="cg-kisi" class="field-input" placeholder="Kim taktı / verdi..." maxlength="80"/></div>';
-    h += '<div class="field-group va-fg-tarih"><label class="field-label">Tarih</label>';
-    h += '<input type="date" id="cg-tarih" class="field-input"/></div>';
-    h += "</div>";
-    h += '<div class="field-group"><label class="field-label">Kayıt türü</label>';
-    h += '<div class="cg-cins-sec">';
-    h += '<button type="button" class="cg-cins-btn active" data-cins="altin">Altın / Takı</button>';
-    h += '<button type="button" class="cg-cins-btn" data-cins="para">Para</button>';
-    h += "</div></div>";
-    h += '<div id="cg-altin-alan">';
-    h += '<div class="va-form-cift">';
-    h += '<div class="field-group"><label class="field-label">Tür</label>';
-    h += '<select id="cg-tur" class="field-input">' + turSecenekHtml("ceyrek") + "</select></div>";
-    h += '<div class="field-group va-fg-adet"><label class="field-label" id="cg-miktar-label">Adet</label>';
-    h += '<input type="number" id="cg-miktar" class="field-input" value="1" min="0.01" step="0.01" inputmode="decimal"/></div>';
-    h += "</div>";
-    h += '<div class="va-gram-oniz-wrap" id="cg-gram-oniz-wrap">Toplam: <strong id="cg-gram-oniz">1,75 gr</strong></div>';
-    h += "</div>";
-    h += '<div id="cg-para-alan" class="hidden">';
-    h += '<div class="field-group"><label class="field-label">Tutar (TL)</label>';
-    h += '<input type="number" id="cg-tutar" class="field-input" placeholder="0,00" min="0" step="0.01" inputmode="decimal"/></div>';
-    h += "</div>";
-    h += "</div>";
-    h += '<div class="modal-footer"><button type="button" class="btn-secondary" id="cg-iptal">İptal</button>';
-    h += '<button type="button" class="btn-primary" id="cg-kaydet">Kaydet</button></div>';
-    h += "</div></div>";
-
-    h += '<div class="bk-modal-overlay hidden" id="cg-detay-modal">';
-    h += '<div class="modal-box va-detay-box">';
-    h += '<div class="modal-header"><h2 class="modal-title" id="cg-detay-baslik">Kayıt</h2>';
-    h += '<button type="button" class="modal-close" id="cg-detay-kapat">&#10005;</button></div>';
-    h += '<div class="modal-body va-detay-body" id="cg-detay-body"></div>';
-    h += '<div class="modal-footer va-detay-footer">';
-    h += '<button type="button" class="btn-secondary" id="cg-detay-sil">Sil</button>';
-    h += '<button type="button" class="btn-primary" id="cg-detay-duzenle">Düzenle</button>';
-    h += "</div></div></div>";
-
-    h += cocukModalHtml();
-
-    h += "</div>";
-    c.innerHTML = h;
-    bagla();
-  }
-
-  function kartMetrikHtml(oz, toplamGoster) {
-    var y = ozetDegerYazi(oz);
-    var h = '<div class="cg-kart-metrikler">';
-    h += '<div class="cg-kart-metrik">';
-    h += '<span class="cg-kart-lbl">Altın</span>';
-    h += '<span class="cg-kart-val cg-kart-val--au" data-oz="gram">' + y.gram + "</span>";
-    h += '<span class="cg-kart-alt" data-oz="taki">' + y.taki + "</span>";
-    h += "</div>";
-    h += '<div class="cg-kart-metrik">';
-    h += '<span class="cg-kart-lbl">Para</span>';
-    h += '<span class="cg-kart-val cg-kart-val--para" data-oz="para">' + y.para + "</span>";
-    h += "</div>";
-    if (toplamGoster) {
-      h += '<div class="cg-kart-metrik cg-kart-metrik--top">';
-      h += '<span class="cg-kart-lbl">Toplam</span>';
-      h += '<span class="cg-kart-val cg-kart-val--top" data-oz="toplam">' + y.toplam + "</span>";
-      h += "</div>";
+    if (!$("cg-ekran")) {
+      c.innerHTML = '<div class="bk-wrap" id="cg-ekran"></div>' +
+        '<div class="bk-modal-overlay hidden" id="cg-modal"><div class="modal-box" role="dialog" aria-labelledby="cg-modal-baslik">' +
+        '<div class="modal-header"><h2 class="modal-title" id="cg-modal-baslik"></h2>' +
+        '<button type="button" class="modal-close" data-is="kapat" aria-label="Kapat">&#10005;</button></div>' +
+        '<div class="modal-body" id="cg-modal-ic"></div><div class="modal-footer">' +
+        '<button type="button" class="btn-danger" id="cg-sil" data-is="sil">Sil</button>' +
+        '<button type="button" class="btn-secondary" data-is="kapat">İptal</button>' +
+        '<button type="button" class="btn-primary" data-is="kaydet">Kaydet</button></div></div></div>';
+      bagla(c);
     }
-    h += "</div>";
-    return h;
-  }
-
-  function ozetKartHtml(opts) {
-    var cls = "cg-kart";
-    if (opts.toplamMi) cls += " cg-kart--toplam";
-    if (opts.aktif) cls += " active";
-    var h = '<button type="button" class="' + cls + '" data-cocuk-id="' + esc(opts.id) + '">';
-    h += '<div class="cg-kart-ust">';
-    h += '<span class="cg-kart-ikon">' + (opts.ikon || "") + "</span>";
-    h += '<span class="cg-kart-ad">' + opts.ad + "</span>";
-    if (opts.duzenId) {
-      h += '<span class="cg-kart-duzen" data-cocuk-duzen="' + esc(opts.duzenId) + '" title="Düzenle">&#9998;</span>';
+    var e = $("cg-ekran"), ust = e.scrollTop, eski = $("cg-ara"), odak = eski && document.activeElement === eski, yer = odak ? eski.selectionStart : 0;
+    e.innerHTML = ekranHtml();
+    e.scrollTop = ust;
+    /* Fiyat gelince aramada yazan kesilmesin */
+    if (odak && $("cg-ara")) {
+      $("cg-ara").focus({ preventScroll: true });
+      $("cg-ara").setSelectionRange(yer, yer);
     }
-    h += "</div>";
-    h += kartMetrikHtml(opts.oz, true);
-    h += '<div class="cg-kart-not">' + (opts.kayit || 0) + " kayıt · detay için dokun</div>";
-    h += "</button>";
-    return h;
   }
 
-  function ozetKartlarHtml() {
-    if (!_cocuklar.length && !_kayitlar.length) {
-      var bos = '<div class="va-bos"><div class="va-bos-ikon">&#128118;</div><div>Önce çocuk ekleyin, sonra takı ve para kaydı girin</div>';
-      bos += '<button type="button" class="va-ekle-btn cg-bos-cocuk-btn" id="cg-bos-cocuk">+ Çocuk ekle</button></div>';
-      return bos;
-    }
-    var genel = ozetHesapla(_kayitlar);
-    var h = '<div class="cg-kartlar">';
-    h += ozetKartHtml({
-      id: "tumu",
-      ikon: "&#128176;",
-      ad: "Tüm özet",
-      oz: genel,
-      kayit: genel.kayit,
-      toplamMi: true,
-      aktif: _aktifCocukId === "tumu"
-    });
-    h += '<div class="cg-kart-grid">';
-    if (_cocuklar.length) {
-      _cocuklar.forEach(function (c) {
-        var oz = ozetHesapla(cocukKayitlari(c.id));
-        h += ozetKartHtml({
-          id: c.id,
-          ikon: cinsiyetBilgi(c.cinsiyet).emoji,
-          ad: esc(c.ad),
-          oz: oz,
-          kayit: oz.kayit,
-          duzenId: c.id,
-          aktif: _aktifCocukId === c.id
-        });
-      });
-      var atanmamis = cocukKayitlari("");
-      if (atanmamis.length) {
-        var dOz = ozetHesapla(atanmamis);
-        h += ozetKartHtml({
-          id: "diger",
-          ikon: "&#128118;",
-          ad: "Diğer",
-          oz: dOz,
-          kayit: dOz.kayit,
-          aktif: _aktifCocukId === "diger"
-        });
-      }
-    }
-    h += "</div></div>";
-    return h;
+  /* —— Formlar —— */
+  function alan(id, etiket, ic) { return '<div class="field-group"><label class="field-label" for="' + id + '">' + etiket + "</label>" + ic + "</div>"; }
+  function girdi(id, deger, ek) { return '<input id="' + id + '" class="field-input" value="' + hkEsc(deger) + '" autocomplete="off" ' + ek + "/>"; }
+  function secim(id, liste, secili) {
+    return '<select id="' + id + '" class="field-select">' + liste.map(function (x) {
+      return '<option value="' + hkEsc(x.key) + '"' + (x.key === secili ? " selected" : "") + ">" + hkEsc(x.label) + "</option>";
+    }).join("") + "</select>";
   }
-
-  function detayBaslik() {
-    if (_aktifCocukId === "tumu") return "Tüm çocuklar";
-    if (_aktifCocukId === "diger") return "Diğer kayıtlar";
-    var c = cocukBul(_aktifCocukId);
-    return c ? cocukEtiket(c) : "Detay";
+  function secenek(liste) {
+    return '<div class="bk-sec al-sec">' + liste.map(function (x) { return '<button type="button" data-is="sec" data-deger="' + x.key + '">' + x.label + "</button>"; }).join("") + "</div>";
   }
-
-  function hediyeKartHtml(k) {
-    var paraMi = k.cins === "para";
-    var gr = kayitGram(k);
-    var guncel = kayitGuncel(k);
-    var cocuk = cocukBul(k.cocukId);
-    var h = '<article class="cg-hediye cg-satir" data-id="' + k.id + '">';
-    h += '<span class="cg-hediye-kisi">' + esc(k.kisi || "—") + "</span>";
-    h += '<span class="cg-hediye-tarih">' + (k.tarih ? tarihFmt(k.tarih) : "—") + "</span>";
-    if (_aktifCocukId === "tumu" && cocuk) {
-      h += '<span class="cg-hediye-cocuk">' + esc(cocukEtiket(cocuk)) + "</span>";
-    }
-    h += '<span class="' + (paraMi ? "cg-hediye-para" : "cg-hediye-taki") + '">';
-    h += esc(miktarGoster(k));
-    if (!paraMi) h += " · " + agr(gr) + " gr";
-    h += "</span>";
-    h += '<span class="' + (paraMi ? "cg-hediye-para" : "cg-hediye-guncel") + '">';
-    h += paraMi || _gramFiyat > 0 ? para(guncel) + " TL" : "—";
-    h += "</span>";
-    h += '<span class="cg-hediye-aks">';
-    h += '<button type="button" class="cg-duz-btn row-action-btn duzenle" data-id="' + k.id + '" title="Düzenle">&#9998;</button>';
-    h += '<button type="button" class="cg-sil-btn row-action-btn sil" data-id="' + k.id + '" title="Sil">&#10005;</button>';
-    h += "</span></article>";
-    return h;
+  function virgullu(n) { return n ? String(n).replace(".", ",") : ""; }
+  function hediyeFormu(f) {
+    var k = bul(f.id) || { cocukId: f.cid, tur: "ceyrek", adet: 1, tarih: hkBugun() }, m = {}, h = "", cocuklar = _cocuklar.map(function (c) { return { key: c.id, label: simge(c) + " " + c.ad }; });
+    f.secim = k.cins || "altin";
+    _kayitlar.forEach(function (x) { if (x.kisi && !m[kucuk(x.kisi)]) m[kucuk(x.kisi)] = x.kisi; });
+    /* Çocuğu belli olmayan kayıt kendiliğinden birine yazılmaz */
+    if (!cocukBul(k.cocukId)) cocuklar.unshift({ key: "", label: "Seçilmedi" });
+    if (cocuklar.length > 1) h += alan("cg-f-cocuk", "Çocuk", secim("cg-f-cocuk", cocuklar, k.cocukId));
+    h += '<div class="tk-cift">' + alan("cg-f-kisi", "Kimden", girdi("cg-f-kisi", k.kisi || "", 'type="text" maxlength="80" list="cg-f-kisiler"')) +
+      alan("cg-f-tarih", "Tarih", girdi("cg-f-tarih", k.tarih, 'type="date"')) + "</div>" + secenek(CINSLER) +
+      '<div id="cg-f-altin"><div class="tk-cift">' + alan("cg-f-tur", "Tür", secim("cg-f-tur", TURLER, k.tur || "ceyrek")) +
+      alan("cg-f-miktar", '<span id="cg-f-miktar-ad">Adet</span>', girdi("cg-f-miktar", virgullu(k.tur === "bilezik" ? k.gram : k.adet || 1), 'type="text" inputmode="decimal" placeholder="0"')) + "</div></div>" +
+      '<div id="cg-f-para">' + alan("cg-f-tutar", "Tutar (TL)", girdi("cg-f-tutar", virgullu(k.tutar), 'type="text" inputmode="decimal" placeholder="0,00"')) + "</div>" +
+      '<p class="ar-yardim" id="cg-f-bilgi"></p><datalist id="cg-f-kisiler">' + Object.keys(m).sort().map(function (x) { return '<option value="' + hkEsc(m[x]) + '"></option>'; }).join("") + "</datalist>";
+    return { baslik: f.id ? "Hediyeyi düzenle" : "Hediye ekle", ic: h, odak: "cg-f-kisi" };
   }
-
-  function detayPanelHtml() {
-    if (!_aktifCocukId) {
-      if (_cocuklar.length || _kayitlar.length) {
-        return '<div class="cg-detay-ipucu">Bir karta dokunarak kim, ne zaman, ne taktı detayını görün</div>';
-      }
-      return "";
-    }
-    var liste = filtrelenmis();
-    var h = '<div class="cg-detay-panel">';
-    h += '<div class="cg-detay-head">';
-    h += '<div class="cg-detay-title">' + esc(detayBaslik()) + " — kim ne zaman ne taktı</div>";
-    h += '<div class="cg-filtre">';
-    [["tumu", "Tümü"], ["altin", "Altın / Takı"], ["para", "Para"]].forEach(function (f) {
-      h += '<button type="button" class="cg-filtre-btn' + (_filtre === f[0] ? " active" : "") + '" data-filtre="' + f[0] + '">' + f[1] + "</button>";
-    });
-    h += "</div></div>";
-    if (!liste.length) {
-      h += '<div class="va-bos cg-detay-bos">Bu seçimde kayıt yok</div>';
-    } else {
-      h += '<div class="cg-hediye-list">';
-      liste.forEach(function (k) {
-        h += hediyeKartHtml(k);
-      });
-      h += "</div>";
-    }
-    h += "</div>";
-    return h;
+  function cocukFormu(f) {
+    var c = cocukBul(f.id) || {};
+    f.secim = c.cinsiyet || "erkek";
+    return { baslik: f.id ? "Çocuğu düzenle" : "Çocuk ekle", ic: alan("cg-f-ad", "Adı", girdi("cg-f-ad", c.ad || "", 'type="text" maxlength="40"')) + secenek(CINSIYETLER), odak: "cg-f-ad" };
   }
-
-  function hediyeCocukSeciliId() {
-    if (_aktifCocukId && cocukBul(_aktifCocukId)) return _aktifCocukId;
-    return _cocuklar.length ? _cocuklar[0].id : "";
-  }
-
-  function cocukFormSecimHtml() {
-    if (_cocuklar.length < 2) return "";
-    var secili = hediyeCocukSeciliId();
-    var h = '<div class="field-group"><label class="field-label">Çocuk</label>';
-    h += '<select id="cg-hediye-cocuk" class="field-input">';
-    _cocuklar.forEach(function (c) {
-      var sec = c.id === secili ? " selected" : "";
-      h += '<option value="' + esc(c.id) + '"' + sec + ">" + esc(cocukEtiket(c)) + "</option>";
-    });
-    h += "</select></div>";
-    return h;
-  }
-
-  function cocukModalHtml() {
-    var h = '<div class="bk-modal-overlay hidden" id="cg-cocuk-modal"><div class="modal-box va-form-modal cg-cocuk-modal-box">';
-    h += '<div class="modal-header"><h2 class="modal-title" id="cg-cocuk-baslik">Çocuk Ekle</h2>';
-    h += '<button type="button" class="modal-close" id="cg-cocuk-kapat">&#10005;</button></div>';
-    h += '<div class="modal-body va-form-body">';
-    h += '<div class="field-group"><label class="field-label">İsim</label>';
-    h += '<input type="text" id="cg-cocuk-ad" class="field-input" placeholder="Çocuğun adı..." maxlength="40" autocomplete="off"/></div>';
-    h += '<div class="field-group"><label class="field-label">Cinsiyet</label>';
-    h += '<div class="cg-cinsiyet-sec" id="cg-cinsiyet-sec">';
-    ["erkek", "kiz"].forEach(function (id) {
-      var info = CG_CINSIYET[id];
-      h += '<button type="button" class="cg-cinsiyet-btn' + (id === "erkek" ? " active" : "") + '" data-cinsiyet="' + id + '">';
-      h += '<span class="cg-cinsiyet-emoji">' + info.emoji + "</span>";
-      h += '<span class="cg-cinsiyet-label">' + esc(info.label) + "</span>";
-      h += "</button>";
-    });
-    h += "</div></div>";
-    h += "</div>";
-    h += '<div class="modal-footer cg-cocuk-footer">';
-    h += '<button type="button" class="btn-secondary hidden" id="cg-cocuk-sil">Sil</button>';
-    h += '<button type="button" class="btn-secondary" id="cg-cocuk-iptal">İptal</button>';
-    h += '<button type="button" class="btn-primary" id="cg-cocuk-kaydet">Kaydet</button>';
-    h += "</div></div></div>";
-    return h;
-  }
-
-  function detayKapat() {
-    var m = $("cg-detay-modal");
-    if (m) m.classList.add("hidden");
-    _aktif = null;
-  }
-
-  function detayAc(k) {
-    if (!k) return;
-    _aktif = k;
-    var paraMi = k.cins === "para";
-    var gr = kayitGram(k);
-    var guncel = kayitGuncel(k);
-    var bas = $("cg-detay-baslik");
-    var body = $("cg-detay-body");
-    if (bas) bas.textContent = k.kisi || "Kayıt";
-    if (body) {
-      var h = '<div class="va-detay-grid">';
-      var cocuk = cocukBul(k.cocukId);
-      if (cocuk) {
-        h += '<div class="va-detay-item"><span class="va-detay-l">Çocuk</span><span class="va-detay-v">' + esc(cocukEtiket(cocuk)) + "</span></div>";
-      }
-      h += '<div class="va-detay-item"><span class="va-detay-l">Kişi</span><span class="va-detay-v">' + esc(k.kisi || "—") + "</span></div>";
-      h += '<div class="va-detay-item"><span class="va-detay-l">Tarih</span><span class="va-detay-v">' + (k.tarih ? tarihFmt(k.tarih) : "—") + "</span></div>";
-      h += '<div class="va-detay-item"><span class="va-detay-l">Tür</span><span class="va-detay-v ' + (paraMi ? "va-detay-v--ok" : "va-detay-v--au") + '">' + esc(turGoster(k)) + "</span></div>";
-      h += '<div class="va-detay-item"><span class="va-detay-l">Miktar</span><span class="va-detay-v ' + (paraMi ? "va-detay-v--ok" : "va-detay-v--au") + '">' + esc(miktarGoster(k)) + "</span></div>";
-      if (!paraMi) {
-        h += '<div class="va-detay-item"><span class="va-detay-l">Gram</span><span class="va-detay-v va-detay-v--au">' + agr(gr) + " gr</span></div>";
-      }
-      h += '<div class="va-detay-item' + (paraMi ? " va-detay-item--full" : "") + '"><span class="va-detay-l">' + (paraMi ? "Tutar" : "Güncel değer") + '</span><span class="va-detay-v va-detay-v--ok">' + (paraMi || _gramFiyat > 0 ? para(guncel) + " TL" : "—") + "</span></div>";
-      h += "</div>";
-      body.innerHTML = h;
-    }
+  function formAc(f) {
+    if (f.id && !(f.tur === "cocuk" ? cocukBul(f.id) : bul(f.id))) return;
+    _form = f;
+    /* Geri al çubuğu Kaydet düğmesini örtmesin */
+    hkGeriAlKapat();
+    var o = f.tur === "cocuk" ? cocukFormu(f) : hediyeFormu(f), m = $("cg-modal");
+    $("cg-modal-baslik").textContent = o.baslik;
+    $("cg-modal-ic").innerHTML = o.ic + '<p class="tk-hata" id="cg-hata" role="alert"></p>';
+    $("cg-sil").classList.toggle("hidden", !f.id);
+    formYenile();
+    /* Açan dokunuş formun üstüne düşmesin */
     _modalKoruma = Date.now() + 450;
-    var m = $("cg-detay-modal");
-    if (m) {
-      m.classList.remove("hidden");
-      m.style.pointerEvents = "none";
-      setTimeout(function () {
-        var dm = $("cg-detay-modal");
-        if (dm && !dm.classList.contains("hidden")) dm.style.pointerEvents = "";
-      }, 350);
-    }
+    m.classList.remove("hidden");
+    m.style.pointerEvents = "none";
+    setTimeout(function () {
+      m.style.pointerEvents = "";
+      if (_form === f && !f.id) $(o.odak).focus();
+    }, 350);
+  }
+  function formKapat() {
+    _form = null;
+    $("cg-modal").classList.add("hidden");
+  }
+  function deger(id) { return $(id).value.trim(); }
+  /** Formdaki tür, adet ve gram */
+  function formAltin() {
+    var tur = turBul(deger("cg-f-tur")), m = miktarOku(deger("cg-f-miktar"));
+    return { tur: tur.key, adet: tur.key === "bilezik" ? 1 : m, gram: gramYap(tur.key, m) };
+  }
+  /** Seçili düğmeyi, görünen alanları ve altın bilgisini yeniler */
+  function formYenile() {
+    if (!_form) return;
+    $("cg-modal-ic").querySelectorAll('[data-is="sec"]').forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.deger === _form.secim)); });
+    if (_form.tur === "cocuk") return;
+    var altin = _form.secim === "altin", o = formAltin();
+    $("cg-f-altin").classList.toggle("hidden", !altin);
+    $("cg-f-para").classList.toggle("hidden", altin);
+    $("cg-f-miktar-ad").textContent = o.tur === "bilezik" ? "Gram" : "Adet";
+    $("cg-f-bilgi").textContent = altin && o.gram > 0 ? ondalik(o.gram) + " gr" + (_gramTL > 0 ? " · bugün " + lira(o.gram * _gramTL) : "") : "";
+  }
+  function hata(metin, id) {
+    $("cg-hata").textContent = metin;
+    $(id).focus();
   }
 
-  function modalKapat() {
+  /* Kaydedenler form eksikse hatayı yazar ve true döndürmez */
+  function hediyeKaydet(f) {
+    var eski = bul(f.id), cid = $("cg-f-cocuk") ? deger("cg-f-cocuk") : eski ? eski.cocukId : f.cid;
+    var k = { id: f.id || kimlik("cg"), kisi: deger("cg-f-kisi"), tarih: deger("cg-f-tarih"), cins: f.secim, cocukId: cid || "", eklendi: eski ? eski.eklendi : Date.now() };
+    if (!k.kisi) return hata("Kimden geldiğini yazın.", "cg-f-kisi");
+    if (!k.tarih) return hata("Tarih seçin.", "cg-f-tarih");
+    if (paraMi(k)) {
+      k.tutar = tutarOku(deger("cg-f-tutar"));
+      if (!(k.tutar > 0)) return hata("Tutarı yazın.", "cg-f-tutar");
+    } else {
+      Object.assign(k, formAltin());
+      if (!(k.gram > 0)) return hata(k.tur === "bilezik" ? "Gramı yazın." : "Adet yazın.", "cg-f-miktar");
+    }
+    if (eski) _kayitlar[_kayitlar.indexOf(eski)] = k;
+    else _kayitlar.push(k);
+    return true;
+  }
+  function cocukKaydet(f) {
+    var ad = deger("cg-f-ad"), c = cocukBul(f.id);
+    if (!ad) return hata("Adını yazın.", "cg-f-ad");
+    if (!c) {
+      c = { id: kimlik("cc") };
+      /* İlk çocuk, çocuğu belli olmayan hediyeleri üstüne alır */
+      if (!_cocuklar.length) _kayitlar.forEach(function (k) { k.cocukId = c.id; });
+      _cocuklar.push(c);
+    }
+    c.ad = ad.slice(0, 40);
+    c.cinsiyet = f.secim;
+    return true;
+  }
+  function formKaydet() {
+    var f = _form;
+    /* Form açıkken kayıt başka cihazdan silinmiş olabilir */
+    if (f.id && !(f.tur === "cocuk" ? cocukBul(f.id) : bul(f.id))) return formKapat();
+    if ((f.tur === "cocuk" ? cocukKaydet : hediyeKaydet)(f) !== true) return;
+    formKapat();
+    return kaydetVeCiz();
+  }
+  function formdanSil() {
+    var f = _form, c = f.tur === "cocuk" ? cocukBul(f.id) : null, giden = c ? hediyeler(c.id, _kayitlar) : [bul(f.id)].filter(Boolean);
+    if (c && giden.length && !confirm(c.ad + " ve " + giden.length + " hediye kaydı silinsin mi?")) return;
+    formKapat();
+    if (!c && !giden.length) return;
+    _kayitlar = _kayitlar.filter(function (k) { return giden.indexOf(k) < 0; });
+    if (c) _cocuklar = _cocuklar.filter(function (x) { return x !== c; });
+    hkGeriAlGoster(c ? "Çocuk silindi" : "Hediye silindi", function () {
+      if (c) hkGeriKoy(_cocuklar, c, -1);
+      giden.forEach(function (k) { hkGeriKoy(_kayitlar, k, -1); });
+      return kaydetVeCiz();
+    });
+    return kaydetVeCiz();
+  }
+
+  function tikla(e) {
+    var b = e.target.closest("[data-is]");
+    if (!b) return;
+    var is = b.dataset.is;
+    if (is === "hediye" || is === "cocuk") formAc({ tur: is, id: b.dataset.id, cid: b.dataset.cid });
+    else if (is === "tumu") { _tumu[b.dataset.cid] = true; render(); }
+    else if (is === "fiyat") return fiyatCek();
+    else if (is === "kapat") formKapat();
+    else if (!_form) return;
+    else if (is === "sec") { _form.secim = b.dataset.deger; formYenile(); }
+    else if (is === "kaydet") return formKaydet();
+    else if (is === "sil") return formdanSil();
+  }
+  function bagla(c) {
     var m = $("cg-modal");
-    if (m) {
-      m.classList.add("hidden");
-      m.style.pointerEvents = "";
-    }
-    _aktif = null;
-    _modalKoruma = 0;
-  }
-
-  function formCocukId() {
-    var sel = $("cg-hediye-cocuk");
-    if (sel && sel.value) return sel.value;
-    if (_aktif && _aktif.cocukId && cocukBul(_aktif.cocukId)) return _aktif.cocukId;
-    return hediyeCocukSeciliId();
-  }
-
-  function cinsiyetSec(id) {
-    document.querySelectorAll(".cg-cinsiyet-btn").forEach(function (b) {
-      b.classList.toggle("active", b.dataset.cinsiyet === id);
+    c.addEventListener("click", tikla);
+    c.addEventListener("input", function (e) {
+      if (e.target.id !== "cg-ara") return formYenile();
+      _ara = e.target.value.trim() ? e.target.value : "";
+      $("cg-liste").innerHTML = listeHtml();
     });
-  }
-
-  function formCinsiyet() {
-    var aktif = document.querySelector(".cg-cinsiyet-btn.active");
-    return cinsiyetNorm(aktif && aktif.dataset.cinsiyet);
-  }
-
-  function cocukModalKapat() {
-    var m = $("cg-cocuk-modal");
-    if (m) {
-      m.classList.add("hidden");
-      m.style.pointerEvents = "";
-    }
-    _cocukDuzenle = null;
-  }
-
-  function cocukModalAc(c) {
-    _cocukDuzenle = c || null;
-    var bas = $("cg-cocuk-baslik");
-    var ad = $("cg-cocuk-ad");
-    var sil = $("cg-cocuk-sil");
-    if (bas) bas.textContent = c ? "Çocuğu Düzenle" : "Çocuk Ekle";
-    if (ad) ad.value = c ? c.ad || "" : "";
-    cinsiyetSec(c ? cinsiyetNorm(c.cinsiyet) : "erkek");
-    if (sil) sil.classList.toggle("hidden", !c);
-    _modalKoruma = Date.now() + 450;
-    var modal = $("cg-cocuk-modal");
-    if (modal) {
-      modal.classList.remove("hidden");
-      modal.style.pointerEvents = "none";
-    }
-    setTimeout(function () {
-      var m = $("cg-cocuk-modal");
-      if (m && !m.classList.contains("hidden")) m.style.pointerEvents = "";
-      if (ad) ad.focus();
-    }, 350);
-  }
-
-  async function cocukKaydet() {
-    var adEl = $("cg-cocuk-ad");
-    var ad = (adEl && adEl.value || "").trim();
-    if (!ad) {
-      if (adEl) adEl.focus();
-      return;
-    }
-    var cinsiyet = formCinsiyet();
-    var ilkCocuk = !_cocuklar.length;
-    if (_cocukDuzenle) {
-      var i = _cocuklar.findIndex(function (x) { return x.id === _cocukDuzenle.id; });
-      if (i >= 0) {
-        _cocuklar[i] = { id: _cocukDuzenle.id, ad: ad.slice(0, 40), cinsiyet: cinsiyet };
-        _aktifCocukId = _cocukDuzenle.id;
-      }
-    } else {
-      var yeni = { id: cocukUid(), ad: ad.slice(0, 40), cinsiyet: cinsiyet };
-      _cocuklar.push(yeni);
-      _aktifCocukId = yeni.id;
-      if (ilkCocuk) atanmamisKayitlariIlkCocugaBagla(yeni.id);
-    }
-    cocuklariSirala();
-    await fbKaydet();
-    cocukModalKapat();
-    render();
-  }
-
-  /** Kayit listeden cikarilmadan once cagrilir. */
-  function kayitGeriAl(id) {
-    var silinen = _kayitlar.find(function (x) { return x.id === id; });
-    if (!silinen) return;
-    hkGeriAlGoster("Kayıt silindi", async function () {
-      hkGeriKoy(_kayitlar, silinen, -1);
-      cgSirala();
-      await fbKaydet();
-      render();
+    m.addEventListener("pointerdown", function (e) { _arkaBasildi = e.target === m; });
+    m.addEventListener("click", function (e) {
+      if (e.target === m && _arkaBasildi && Date.now() >= _modalKoruma) formKapat();
     });
-  }
-
-  async function cocukSil() {
-    if (!_cocukDuzenle) return;
-    var id = _cocukDuzenle.id;
-    var sayi = cocukKayitlari(id).length;
-    var mesaj = sayi
-      ? "Bu çocuğu silmek, ona ait " + sayi + " hediye kaydını da siler. Devam?"
-      : "Bu çocuğu silmek istiyor musunuz?";
-    if (!confirm(mesaj)) return;
-    var cocuk = cocukBul(id);
-    var kayitlari = _kayitlar.filter(function (k) { return k.cocukId === id; });
-    if (cocuk) hkGeriAlGoster("Çocuk silindi", async function () {
-      hkGeriKoy(_cocuklar, cocuk, -1);
-      kayitlari.forEach(function (k) { hkGeriKoy(_kayitlar, k, -1); });
-      cocuklariSirala();
-      cgSirala();
-      aktifCocukSec(id);
-      await fbKaydet();
-      render();
-    });
-    _cocuklar = _cocuklar.filter(function (c) { return c.id !== id; });
-    _kayitlar = _kayitlar.filter(function (k) { return k.cocukId !== id; });
-    aktifCocukSec("");
-    await fbKaydet();
-    cocukModalKapat();
-    render();
-  }
-
-  function modalAc(k) {
-    if (!k && !_cocuklar.length) {
-      cocukModalAc(null);
-      return;
-    }
-    _aktif = k || null;
-    $("cg-modal-baslik").textContent = k ? "Kaydı Düzenle" : "Hediye Ekle";
-    var hediyeCocuk = $("cg-hediye-cocuk");
-    if (hediyeCocuk) hediyeCocuk.value = k && k.cocukId && cocukBul(k.cocukId) ? k.cocukId : hediyeCocukSeciliId();
-    $("cg-kisi").value = k ? k.kisi || "" : "";
-    $("cg-tarih").value = k ? k.tarih || bugun() : bugun();
-    var cins = k && k.cins === "para" ? "para" : "altin";
-    cinsGoster(cins);
-    if (cins === "para") {
-      $("cg-tutar").value = k && k.tutar ? String(k.tutar) : "";
-      $("cg-tur").value = "ceyrek";
-      $("cg-miktar").value = "1";
-    } else {
-      var tur = k && CG_TURLER.indexOf(k.tur) >= 0 ? k.tur : "ceyrek";
-      $("cg-tur").value = tur;
-      if (tur === "bilezik") $("cg-miktar").value = k && k.gram ? String(k.gram) : "";
-      else $("cg-miktar").value = k ? String(k.adet || 1) : "1";
-      $("cg-tutar").value = "";
-    }
-    miktarEtiketGuncelle();
-    _modalKoruma = Date.now() + 450;
-    var modal = $("cg-modal");
-    if (modal) {
-      modal.classList.remove("hidden");
-      modal.style.pointerEvents = "none";
-    }
-    setTimeout(function () {
-      var m = $("cg-modal");
-      if (m && !m.classList.contains("hidden")) m.style.pointerEvents = "";
-      var kisi = $("cg-kisi");
-      if (kisi) kisi.focus();
-    }, 350);
-  }
-
-  function bagla() {
-    var ekleBtn = $("cg-ekle-btn");
-    if (ekleBtn) {
-      ekleBtn.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        modalAc(null);
-      });
-    }
-    var bosCocuk = $("cg-bos-cocuk");
-    if (bosCocuk) {
-      bosCocuk.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        cocukModalAc(null);
-      });
-    }
-    var cocukEkle = $("cg-cocuk-ekle");
-    if (cocukEkle) {
-      cocukEkle.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        cocukModalAc(null);
-      });
-    }
-    document.querySelectorAll(".cg-kart[data-cocuk-id]").forEach(function (btn) {
-      btn.addEventListener("click", function (e) {
-        var duzen = e.target.closest && e.target.closest("[data-cocuk-duzen]");
-        if (duzen) {
-          e.preventDefault();
-          e.stopPropagation();
-          var c = cocukBul(duzen.getAttribute("data-cocuk-duzen"));
-          if (c) cocukModalAc(c);
-          return;
-        }
-        var id = btn.getAttribute("data-cocuk-id") || "tumu";
-        if (id === _aktifCocukId) aktifCocukSec("");
-        else aktifCocukSec(id);
-        yerelYaz();
-        render();
-        var panel = document.querySelector(".cg-detay-panel");
-        if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    });
-    var cocukModal = $("cg-cocuk-modal");
-    var cocukKapat = $("cg-cocuk-kapat");
-    var cocukIptal = $("cg-cocuk-iptal");
-    var cocukKaydetBtn = $("cg-cocuk-kaydet");
-    var cocukSilBtn = $("cg-cocuk-sil");
-    if (cocukKapat) cocukKapat.addEventListener("click", cocukModalKapat);
-    if (cocukIptal) cocukIptal.addEventListener("click", cocukModalKapat);
-    if (cocukKaydetBtn) cocukKaydetBtn.addEventListener("click", cocukKaydet);
-    if (cocukSilBtn) cocukSilBtn.addEventListener("click", cocukSil);
-    if (cocukModal) {
-      cocukModal.addEventListener("click", function (e) {
-        if (e.target !== cocukModal) return;
-        if (Date.now() < _modalKoruma) return;
-        cocukModalKapat();
-      });
-      var cocukBox = cocukModal.querySelector(".cg-cocuk-modal-box");
-      if (cocukBox) cocukBox.addEventListener("click", function (e) { e.stopPropagation(); });
-    }
-    document.querySelectorAll(".cg-cinsiyet-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        cinsiyetSec(btn.dataset.cinsiyet);
-      });
-    });
-    var adInput = $("cg-cocuk-ad");
-    if (adInput) {
-      adInput.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          cocukKaydet();
-        }
-      });
-    }
-    $("cg-modal-kapat").addEventListener("click", modalKapat);
-    $("cg-iptal").addEventListener("click", modalKapat);
-    $("cg-modal").addEventListener("click", function (e) {
-      if (e.target !== $("cg-modal")) return;
-      if (Date.now() < _modalKoruma) return;
-      modalKapat();
-    });
-    var modalBox = $("cg-modal") && $("cg-modal").querySelector(".va-form-modal");
-    if (modalBox) {
-      modalBox.addEventListener("click", function (e) {
-        e.stopPropagation();
-      });
-    }
-    $("cg-kaydet").addEventListener("click", kaydet);
-    $("cg-tur").addEventListener("change", miktarEtiketGuncelle);
-    $("cg-miktar").addEventListener("input", formGramOnizleme);
-    document.querySelectorAll(".cg-cins-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        cinsGoster(btn.dataset.cins);
-      });
-    });
-    document.querySelectorAll(".cg-filtre-btn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        _filtre = btn.dataset.filtre || "tumu";
-        guvenliRender();
-      });
-    });
-
-    var fbtn = $("cg-fiyat-guncelle");
-    if (fbtn) {
-      fbtn.addEventListener("click", async function () {
-        if (fbtn._busy) return;
-        fbtn._busy = true;
-        fbtn.disabled = true;
-        fbtn.style.animation = "spin 1s linear infinite";
-        var f = await gramFiyatCek();
-        fbtn.style.animation = "";
-        fbtn.disabled = false;
-        fbtn._busy = false;
-        if (f > 0) {
-          await gramFiyatKaydet(f);
-          guvenliRender();
-        } else {
-          alert("Fiyat alınamadı, lütfen tekrar deneyin.");
-        }
-      });
-    }
-
-    document.querySelectorAll(".cg-satir").forEach(function (tr) {
-      tr.addEventListener("click", function (e) {
-        if (e.target.closest && e.target.closest(".row-action-btn")) return;
-        var id = tr.getAttribute("data-id");
-        var k = _kayitlar.find(function (x) {
-          return x.id === id;
-        });
-        if (k) detayAc(k);
-      });
-    });
-    document.querySelectorAll(".cg-duz-btn").forEach(function (btn) {
-      btn.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var k = _kayitlar.find(function (x) {
-          return x.id === btn.dataset.id;
-        });
-        if (k) modalAc(k);
-      });
-    });
-    document.querySelectorAll(".cg-sil-btn").forEach(function (btn) {
-      btn.addEventListener("click", async function (e) {
-        e.stopPropagation();
-        if (!confirm("Bu kaydı silmek istiyor musunuz?")) return;
-        kayitGeriAl(btn.dataset.id);
-        _kayitlar = _kayitlar.filter(function (x) {
-          return x.id !== btn.dataset.id;
-        });
-        await fbKaydet();
-        render();
-      });
-    });
-
-    var detayM = $("cg-detay-modal");
-    var detayKapatBtn = $("cg-detay-kapat");
-    var detayDuz = $("cg-detay-duzenle");
-    var detaySil = $("cg-detay-sil");
-    if (detayKapatBtn) detayKapatBtn.addEventListener("click", detayKapat);
-    if (detayM) {
-      detayM.addEventListener("click", function (e) {
-        if (e.target !== detayM) return;
-        if (Date.now() < _modalKoruma) return;
-        detayKapat();
-      });
-      var detayBox = detayM.querySelector(".va-detay-box");
-      if (detayBox) detayBox.addEventListener("click", function (e) { e.stopPropagation(); });
-    }
-    if (detayDuz) {
-      detayDuz.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var k = _aktif;
-        detayKapat();
-        if (k) modalAc(k);
-      });
-    }
-    if (detaySil) {
-      detaySil.addEventListener("click", async function () {
-        if (!_aktif) return;
-        if (!confirm("Bu kaydı silmek istiyor musunuz?")) return;
-        var id = _aktif.id;
-        kayitGeriAl(id);
-        _kayitlar = _kayitlar.filter(function (x) {
-          return x.id !== id;
-        });
-        await fbKaydet();
-        detayKapat();
-        render();
-      });
-    }
-  }
-
-  async function kaydet() {
-    var kisi = ($("cg-kisi").value || "").trim();
-    var tarih = ($("cg-tarih").value || "").trim();
-    var cins = formCins();
-    if (!kisi) {
-      $("cg-kisi").focus();
-      return;
-    }
-    if (!tarih) {
-      $("cg-tarih").focus();
-      return;
-    }
-    var kayit = {
-      id: _aktif ? _aktif.id : uid(),
-      kisi: kisi,
-      tarih: tarih,
-      cins: cins,
-      cocukId: formCocukId() || _aktifCocukId || "",
-      eklendi: _aktif && _aktif.eklendi ? _aktif.eklendi : Date.now()
-    };
-    if (cins === "para") {
-      var tutar = parseFloat($("cg-tutar").value) || 0;
-      if (tutar <= 0) {
-        $("cg-tutar").focus();
-        return;
-      }
-      kayit.tutar = tutar;
-    } else {
-      var tur = $("cg-tur").value;
-      var miktar = parseFloat($("cg-miktar").value) || 0;
-      if (CG_TURLER.indexOf(tur) < 0) {
-        alert("Altın türü seçiniz.");
-        return;
-      }
-      if (miktar <= 0) {
-        $("cg-miktar").focus();
-        return;
-      }
-      kayit.tur = tur;
-      if (tur === "bilezik") {
-        kayit.adet = 1;
-        kayit.gram = miktar;
-      } else {
-        kayit.adet = miktar;
-        kayit.gram = (CG_GRAM[tur] || 0) * miktar;
-      }
-    }
-    if (_aktif) {
-      var i = _kayitlar.findIndex(function (x) {
-        return x.id === _aktif.id;
-      });
-      if (i >= 0) _kayitlar[i] = kayit;
-    } else {
-      _kayitlar.push(kayit);
-    }
-    if (kayit.cocukId) aktifCocukSec(kayit.cocukId);
-    cgSirala();
-    await fbKaydet();
-    _filtre = "tumu";
-    modalKapat();
-    render();
-  }
-
-  async function initOnce() {
-    var fbOk = await fbYukle();
-    if (!fbOk) {
-      var yerel = yerelPaketOku();
-      if (yerel.kayitlar.length > 0 || yerel.cocuklar.length > 0) {
-        _kayitlar = yerel.kayitlar;
-        _cocuklar = yerel.cocuklar;
-        cgSirala();
-        cocuklariSirala();
-        aktifCocukSec(yerel.aktifCocukId);
-        await fbKaydet();
-      }
-    }
-    await gramFiyatYukle();
-    guvenliRender();
-    gramFiyatCek().then(function (f) {
-      if (f > 0) {
-        _gramFiyat = f;
-        guvenliRender();
-        gramFiyatKaydet(f);
-      }
+    m.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") formKapat();
+      /* Önerisi olan alanda Enter, öneriyi seçer */
+      else if (e.key === "Enter" && e.target.tagName === "INPUT" && !e.target.getAttribute("list")) { e.preventDefault(); formKaydet(); }
     });
   }
 
   async function init() {
-    if (_initPromise) return _initPromise;
-    _initPromise = initOnce().catch(function (e) {
-      console.error("[Cocugum] init", e);
-    }).then(function () {
-      _initPromise = null;
-    });
-    return _initPromise;
+    await yukle();
+    render();
+    /* Liste fiyatı beklemez */
+    fiyatCek();
   }
 
   return { init: init };
