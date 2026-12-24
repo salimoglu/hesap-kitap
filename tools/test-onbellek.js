@@ -16,4 +16,7 @@ Array.from(html.matchAll(/(?:src|href)="((?:js|css|icons|manifest)[^"]*)"/g)).fo
   if (liste.indexOf(m[1]) < 0) fail("sw.js listesinde yok", m[1]);
 });
 if (/<script[^>]+src="https?:/.test(html)) fail("dis adresten script internetsiz acilmaz");
+var hv = /major: (\d+), minor: (\d+)/.exec(fs.readFileSync(path.join(kok, "js/hk-version.js"), "utf8"));
+var sv = /const SURUM = "([^"]*)"/.exec(sw);
+if (!hv || !sv || sv[1] !== hv[1] + "." + hv[2]) fail("sw.js SURUM, hk-version.js ile ayni degil", sv && sv[1]);
 if (!process.exitCode) console.log("onbellek listesi tamam (" + liste.length + " dosya)");

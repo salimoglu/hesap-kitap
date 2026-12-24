@@ -38,6 +38,7 @@ Düz HTML, CSS ve JavaScript; derleme adımı yok. Giriş ve bulut verisi için 
 | `js/firebase.js` | Oturum, bulut okuma, Vefa paylaşımı |
 | `js/db.js` | Cihazdaki veritabanı (IndexedDB) |
 | `js/hk-kuyruk.js` | Buluta gönderilmeyi bekleyen kayıtlar ve birleştirme |
+| `js/hk-surum.js` | Yeni sürümü arar, boştayken kendiliğinden açar |
 | `js/hk-gerial.js` | Silineni geri alma çubuğu |
 | `js/hk-yedek.js` | Yedeği indirme ve geri yükleme |
 | `js/hk-xlsx.js`, `js/hk-foto.js` | Excel ve PNG üretimi |
@@ -100,9 +101,11 @@ Geçen test "tamam" yazar, hatalı olan `FAIL` yazar.
 
 1. Değişen dosyanın `?v=` etiketini hem `index.html` hem `sw.js` içinde aynı değerle güncelleyin.
 2. `js/hk-version.js` içindeki sürümü artırın; bu dosyanın `?v=` etiketini de güncelleyin.
-3. `sw.js` içindeki `CACHE` numarasını artırın.
+3. `sw.js` içindeki `CACHE` numarasını artırın, `SURUM` değerini `js/hk-version.js` ile aynı yapın.
 4. Yeni eklenen dosyayı `sw.js` listesine de yazın.
 5. Testleri çalıştırın. `test-onbellek.js` listedeki eksikleri yakalar; atlanan sürüm artışlarını yakalamaz.
+
+Açık duran uygulamalar yeni sürümü kendiliğinden alır: açılışta, uygulamaya dönünce ve 5 dakikada bir bakılır. Kullanıcı 2 dakika dokunmadıysa (yeni açılan ekranda 3 saniye) sayfa yenilenir ve aynı sekme açılır. Açık pencere veya yarım yazı varsa yenilenmez, altta **Güncelle** çubuğu bekler. Bunun çalışması için 2. ve 3. adım şarttır.
 
 ### Firebase kuralları
 

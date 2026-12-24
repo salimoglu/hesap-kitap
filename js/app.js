@@ -258,7 +258,9 @@
       }
     }
     var izinli = getTabSira();
-    if (izinli.length) modulAc(izinli[0]);
+    var oncekiSekme = HK_SURUM.oncekiSekme();
+    if (izinli.indexOf(oncekiSekme) >= 0) window.hkSekmeAc(oncekiSekme);
+    else if (izinli.length) modulAc(izinli[0]);
     if (typeof HK_TANITIM !== "undefined") {
       setTimeout(function() { HK_TANITIM.belkiGoster(u).catch(function() {}); }, 400);
     }

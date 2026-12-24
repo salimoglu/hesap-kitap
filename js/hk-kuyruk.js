@@ -249,6 +249,8 @@ var HK_KUYRUK = (function () {
     altKayitlariUygula: altKayitlariUygula,
     hepsiniGonder: hepsiniGonder,
     bekleyen: function () { return yollar(uidAl()).length; },
+    /* Cihaza yazilamamis kayit var: sayfa yenilenirse kaybolur */
+    yalnizBellekte: function () { return Object.keys(_bellek).length > 0; },
     goster: goster,
     kopyasiz: kopyasiz,
     cevrimdisiMi: cevrimdisiMi,
