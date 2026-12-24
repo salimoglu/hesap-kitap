@@ -106,10 +106,11 @@ var HK_TANITIM = (function () {
       ikon: "👶",
       baslik: "Cocugum",
       ozet:
-        "Birden fazla cocuk ekleyebilir, her birine isim ve emoji ile cinsiyet verebilirsiniz. Takilan taki ve verilen paraları kisi, tarih ve tur bazinda kaydedin.",
+        "Cocuklariniza takilan altinlari ve verilen paralari kim, ne zaman, ne verdi diye yazin; bugunku degerini gorun.",
       ipuclari: [
-        "+ Cocuk ile yeni cocuk ekleyin; cinsiyeti 👦 veya 👧 ile secin.",
-        "Ustte tum ozet karti, altta her cocuk karti vardir. Karta dokununca kim, ne zaman, ne takti detayi acilir.",
+        "Cocugun adinin yanindaki + ile hediye ekleyin. Hediyeye dokunarak duzeltebilir veya silebilirsiniz.",
+        "Cocugun adina dokununca adini degistirebilir veya silebilirsiniz. Yeni cocuk icin en alttaki + Cocuk ekle.",
+        "Aramaya birden cok kelime yazabilirsiniz: teyze ceyrek. Yalniz paralari gormek icin para yazin.",
       ],
     },
     altin: {

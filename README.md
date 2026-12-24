@@ -18,7 +18,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 | Alac/Borc | Kişi kişi alacak ve borçlar; tek ödeme, taksit, kısmi ödeme, döviz ve altın | `js/modules/alacaklar.js` |
 | Altın | Türüne göre eldeki altın, bugünkü değeri ve kârı; güncel gram fiyatı | `js/modules/altin.js` |
 | Ürün * | Ürünlerin günlük kullanım maliyeti | `js/modules/urun.js` |
-| Çocuğum * | Takılan takı ve verilen para | `js/modules/cocugum.js` |
+| Çocuğum * | Çocuk çocuk takılan altın ve verilen para, bugünkü değeri | `js/modules/cocugum.js` |
 | V. Altın * | Başkalarına verilen altınlar | `js/modules/verilen-altinlar.js` |
 | Vefa * | Grup birikimi, Excel ve PNG raporu | `js/modules/yukle.js` |
 | Muhtaç * | Zekât hesabı ve yardım kayıtları | `js/modules/yukle.js` |
@@ -85,6 +85,7 @@ node tools/test-arabam.js
 node tools/test-alacak.js
 node tools/test-kredi.js
 node tools/test-altin.js
+node tools/test-cocugum.js
 node tools/test-tekrar.js
 node tools/test-yaklasan.js
 node tools/test-vefa-excel.js
