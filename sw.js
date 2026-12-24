@@ -1,22 +1,25 @@
 // sw.js — once internet; internet yoksa veya 3 sn icinde cevap gelmezse onbellek
-const CACHE = "hesap-kitap-v318";
+const CACHE = "hesap-kitap-v319";
+/* js/hk-version.js ile ayni olmali; acik sayfalar yeni surumu buradan anlar */
+const SURUM = "2.22";
 const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
   BASE + "/index.html",
-  BASE + "/css/style.css?v=20261224cocuk",
+  BASE + "/css/style.css?v=20261224oto",
   BASE + "/js/vendor/firebase-app-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-database-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-auth-compat-10.14.1.js",
-  BASE + "/js/hk-version.js?v=20261224cocuk",
+  BASE + "/js/hk-version.js?v=20261224oto",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-foto.js?v=20261222fotokonu",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
   BASE + "/js/hk-tanitim.js?v=20261224cocuk",
   BASE + "/js/hk-ayarlar.js?v=20261222yedek",
   BASE + "/js/hk-yedek.js?v=20261222yaklasan",
-  BASE + "/js/app.js?v=20261223altin",
-  BASE + "/js/hk-kuyruk.js?v=20261222yedek",
+  BASE + "/js/hk-surum.js?v=20261224oto",
+  BASE + "/js/app.js?v=20261224oto",
+  BASE + "/js/hk-kuyruk.js?v=20261224oto",
   BASE + "/js/firebase.js?v=20261222yedek",
   BASE + "/js/db.js?v=20261222gerial",
   BASE + "/js/hk-gerial.js?v=20261222gerial",
@@ -66,6 +69,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("message", (e) => {
   if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
+  if (e.data && e.data.type === "HK_SURUM_SOR" && e.ports[0]) e.ports[0].postMessage(SURUM);
 });
 
 self.addEventListener("fetch", (e) => {
