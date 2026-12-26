@@ -267,10 +267,22 @@ var TekrarModule = (function () {
     ciz();
   }
 
+  /** Silinecek kategoriyi kullanan tekrarlayan kayit sayisi */
+  function kategoriSayisi(katId) { return _liste.filter(function (t) { return t.katId === katId; }).length; }
+  /** Kayitlari yeni kategoriye gecirir; geri alan islevi dondurur. */
+  function kategoriTasi(katId, yeni) {
+    var tasinan = _liste.filter(function (t) { return t.katId === katId; }).map(function (t) { return { id: t.id, kategori: t.kategori }; });
+    if (!tasinan.length) return function () {};
+    function yaz(id, kategori) { tasinan.forEach(function (x) { var t = bul(x.id); if (t) { t.katId = id; t.kategori = kategori || x.kategori; } }); kaydet(); }
+    yaz(yeni.id, HKKategori.canonicalEtiket(yeni.grup, yeni.ad));
+    ciz(true);
+    return function () { yaz(katId, ""); ciz(true); };
+  }
+
   /** Yaklasan odemeler kutusu icin, gorunen adiyla */
   function liste() {
     return _liste.map(function (t) { return Object.assign({}, t, { ad: t.aciklama || kategoriAdi(t) }); });
   }
 
-  return { init: init, bekleyenler: bekleyenler, siradaki: siradaki, islemNo: islemNo, liste: liste, ayEkle: ayEkle, gunTarihi: gunTarihi };
+  return { init: init, bekleyenler: bekleyenler, siradaki: siradaki, islemNo: islemNo, liste: liste, kategoriSayisi: kategoriSayisi, kategoriTasi: kategoriTasi, ayEkle: ayEkle, gunTarihi: gunTarihi };
 })();
