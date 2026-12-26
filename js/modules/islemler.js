@@ -14,10 +14,11 @@ const IslemlerModule = (() => {
   let _iozYilSeciliKatIslem={tip:null,kat:null};
   let _iozGunlukTarih=null;
   let _iozYillikYil=null;
+  let _iozYilSeciliAy=0; /* yillik grafikte ayrintisi gorunen ay, 1-12; 0: kendisi secer */
   let _arama=[],_aramaZaman=null;
   let _hgMesgul=false;
   let _hgGun=""; /* hizli giris tarihinin en son bugune cekildigi gun */
-  let _ozetCache=null,_bakMap={},_gorunumKatCache={},_listRenderToken=0;
+  let _ozetCache=null,_gorunumKatCache={},_listRenderToken=0;
   const $=id=>document.getElementById(id);
 
   function normKatStr(s){return String(s||"").replace(/\s+/g," ").trim();}
@@ -131,8 +132,10 @@ const IslemlerModule = (() => {
     return iozAyKey();
   }
 
+  /** Ileri tarihli islem varsa onun ayina kadar gidilir. */
   function iozAyIleriKapali(){
-    return iozAyKey()>=iozBuAyKey();
+    var son=_islemler.length?String(_islemler[_islemler.length-1].tarih||"").slice(0,7):"",bu=iozBuAyKey();
+    return iozAyKey()>=(son>bu?son:bu);
   }
 
   function iozAyGeri(){
@@ -143,22 +146,70 @@ const IslemlerModule = (() => {
 
   /** Ozetten secilen kategori eski aya aittir: secim kalkinca sol liste de yenilenmeli. */
   function iozAyDegisti(){
-    var listeSuzulu=!!_listeKatFiltre;
+    /* Liste tek ayi gosteriyorsa ozetle birlikte gider; "Tum Aylar" secimi bozulmaz */
+    var tekAy=$("filter-ay").value!=="hepsi",listeDegisir=tekAy||!!_listeKatFiltre;
     _iozSeciliGrup={gider:null,gelir:null};
     listeKatFiltreTemizle(false);
+    if(tekAy)filterAySenkron(iozAyKey());
     renderKategoriOzeti();
-    if(listeSuzulu)renderList();
+    if(listeDegisir)renderList();
+  }
+
+  /** Listede ay secilince ozet de o aya gecer. */
+  function ozetAyEsle(){
+    var ay=$("filter-ay").value;
+    if(ay==="hepsi"||ay===iozAyKey())return;
+    _iozYil=Number(ay.slice(0,4));
+    _iozAy=Number(ay.slice(5,7))-1;
+    _iozSeciliGrup={gider:null,gelir:null};
+  }
+
+  /** Yillik grafikten: liste ve ozet o aya gider. */
+  function ayaGit(ay){
+    aramaKapat();
+    $("filter-type").value=$("filter-grup").value="hepsi";
+    listeKatFiltreTemizle(false);
+    filterAySenkron(ay);
+    ozetAyEsle();
+    yillikOzetModalKapat();
+    listeVeOzetGuncelle();
+  }
+
+  /** Gelir ve giderin onceki aya farki. Ay bitmediyse iki ayin ayni gunleri karsilastirilir. Onceki ay bossa null. */
+  function ayKiyas(ay){
+    var bu=bugun(),buAy=bu.slice(0,7);
+    if(ay>buAy)return null;
+    var y=Number(ay.slice(0,4)),m=Number(ay.slice(5,7));
+    var once=m===1?(y-1)+"-12":y+"-"+String(m-1).padStart(2,"0");
+    var gun=Number(bu.slice(8)),yarim=ay===buAy&&gun<new Date(y,m,0).getDate();
+    var s={gun:yarim?gun:0,simdi:{gelir:0,gider:0},once:{gelir:0,gider:0}},var_=false;
+    _islemler.forEach(function(i){
+      var a=String(i.tarih||"").slice(0,7);
+      if(a!==ay&&a!==once)return;
+      if(yarim&&Number(i.tarih.slice(8,10))>gun)return;
+      if(a===once)var_=true;
+      s[a===ay?"simdi":"once"][i.tip==="gelir"?"gelir":"gider"]+=tutarSayi(i.tutar);
+    });
+    return var_?s:null;
+  }
+
+  function ayKiyasHtml(ay){
+    var k=ayKiyas(ay);
+    if(!k)return "";
+    function satir(ad,tip){
+      var fark=Math.round((k.simdi[tip]-k.once[tip])*100)/100,iyi=tip==="gelir"?fark>0:fark<0;
+      var metin=!fark?"Aynı":(fark>0?"▲ +":"▼ -")+para(Math.abs(fark))+(k.once[tip]>0?" (%"+Math.round(Math.abs(fark)/k.once[tip]*100)+")":"");
+      return '<div class="ioz-kiyas-satir"><span>'+ad+'</span><span class="ioz-kiyas-once">'+para(k.once[tip])+' → '+para(k.simdi[tip])+'</span>'+
+        '<b class="'+(!fark?"":iyi?"gelir":"gider")+'">'+metin+'</b></div>';
+    }
+    return '<div class="ioz-oran-kart ioz-kiyas"><div class="ioz-oran-baslik"><span>Geçen aya göre'+(k.gun?" · ilk "+k.gun+" gün":"")+'</span></div>'+
+      satir("Gelir","gelir")+satir("Gider","gider")+'</div>';
   }
 
   function iozAyIleri(){
     if(iozAyIleriKapali())return;
     _iozAy++;
     if(_iozAy>11){_iozAy=0;_iozYil++;}
-    if(iozAyKey()>iozBuAyKey()){
-      const d=new Date();
-      _iozAy=d.getMonth();
-      _iozYil=d.getFullYear();
-    }
     iozAyDegisti();
   }
 
@@ -436,6 +487,58 @@ const IslemlerModule = (() => {
     _iozYillikYil=sec;
   }
 
+  /* —— Yillik ozet: 12 ay. Gelir cizginin ustunde, gider altinda: renk ayirt edemeyen de okur. —— */
+  function yilAylari(yilKey){
+    var l=[],byAy=kategoriOzetiVeri().byAy;
+    for(var m=1;m<=12;m++){
+      var key=yilKey+"-"+String(m).padStart(2,"0"),a=byAy[key]||{gelir:0,gider:0};
+      l.push({key:key,ad:AYLAR_TR[m-1],gelir:a.gelir,gider:a.gider});
+    }
+    return l;
+  }
+  /** Eksenin ust degeri: en buyuk tutarin hemen ustundeki yuvarlak sayi */
+  function eksenUst(n){
+    var b=Math.pow(10,Math.floor(Math.log10(n))),k=n/b;
+    return [1,1.5,2,3,4,5,6,8,10].find(function(x){return k<=x+1e-9;})*b;
+  }
+  function yilAySecili(aylar){
+    if(_iozYilSeciliAy)return _iozYilSeciliAy;
+    var dolu=aylar.filter(function(a){return (a.gelir||a.gider)&&a.key<=iozBuAyKey();});
+    if(!dolu.length)dolu=aylar.filter(function(a){return a.gelir||a.gider;});
+    return dolu.length?Number(dolu[dolu.length-1].key.slice(5)):1;
+  }
+  function yilAyDetayHtml(a){
+    var net=a.gelir-a.gider;
+    return '<b>'+a.ad+'</b><span>Gelir '+para(a.gelir)+'</span><span>Gider '+para(a.gider)+'</span><span>Net '+para(net)+'</span>'+
+      '<button type="button" class="ioz-yil-git" data-ay="'+a.key+'">Bu aya git ›</button>';
+  }
+  function yilGrafikHtml(yilKey){
+    var aylar=yilAylari(yilKey),enCok=Math.max.apply(null,aylar.map(function(a){return Math.max(a.gelir,a.gider);}));
+    if(!(enCok>0))return "";
+    var ust=eksenUst(enCok),sec=yilAySecili(aylar),ek=ust.toLocaleString("tr-TR",{maximumFractionDigits:2});
+    function boy(n){return n>0?"max(2px,"+(n/ust*100).toFixed(2)+"%)":"0";}
+    return '<div class="ioz-oran-kart ioz-yil-grafik"><div class="ioz-oran-baslik"><span>Aylara göre</span>'+
+      '<span class="ioz-yil-lejant"><i class="gelir"></i>Gelir (üstte) <i class="gider"></i>Gider (altta)</span></div>'+
+      '<div class="ioz-yil-alan"><span class="ioz-yil-eksen">'+ek+'</span><div class="ioz-yil-sutunlar">'+aylar.map(function(a,i){
+        return '<button type="button" class="ioz-yil-ay'+(i+1===sec?" active":"")+'" data-ay="'+(i+1)+'" aria-pressed="'+(i+1===sec)+'" aria-label="'+a.ad+": gelir "+para(a.gelir)+", gider "+para(a.gider)+'">'+
+          '<span class="ioz-yil-ust"><i class="gelir" style="height:'+boy(a.gelir)+'"></i></span><span class="ioz-yil-alt"><i class="gider" style="height:'+boy(a.gider)+'"></i></span>'+
+          '<span class="ioz-yil-ad">'+a.ad.slice(0,3)+'</span></button>';
+      }).join("")+'</div><span class="ioz-yil-eksen ioz-yil-eksen-alt">'+ek+'</span></div>'+
+      '<div class="ioz-yil-detay" id="ioz-yil-detay" aria-live="polite">'+yilAyDetayHtml(aylar[sec-1])+'</div>'+
+      '<details class="ioz-yil-tablo"><summary>Tablo</summary><table><thead><tr><th>Ay</th><th>Gelir</th><th>Gider</th><th>Net</th></tr></thead><tbody>'+
+      aylar.map(function(a){return '<tr><td>'+a.ad+'</td><td>'+para(a.gelir)+'</td><td>'+para(a.gider)+'</td><td>'+para(a.gelir-a.gider)+'</td></tr>';}).join("")+
+      '</tbody></table></details></div>';
+  }
+  function yilAySec(ay){
+    _iozYilSeciliAy=ay;
+    document.querySelectorAll(".ioz-yil-ay").forEach(function(b){
+      var bu=Number(b.dataset.ay)===ay;
+      b.classList.toggle("active",bu);
+      b.setAttribute("aria-pressed",bu);
+    });
+    $("ioz-yil-detay").innerHTML=yilAyDetayHtml(yilAylari(_iozYillikYil)[ay-1]);
+  }
+
   function yillikOzetHtml(yilKey){
     const v=yillikOzetVeri(yilKey);
     const net=v.gelir-v.gider;
@@ -451,6 +554,7 @@ const IslemlerModule = (() => {
     h+='<div class="ioz-ozet-hucre"><span class="ioz-ozet-lbl">Net</span><span class="ioz-ozet-val net">'+(net>=0?"":"-")+para(Math.abs(net))+'</span></div>';
     h+='</div></div>';
     h+=iozOranCubukHtml(yilVer);
+    h+=yilGrafikHtml(yilKey);
     h+=iozGrafikBlokRender(v.katListe, yilVer, _iozYilSeciliGrup, {tur:"yil",key:yilKey}, _iozYilSeciliKatIslem);
     return h;
   }
@@ -472,6 +576,7 @@ const IslemlerModule = (() => {
     if(resetSecim!==false){
       _iozYilSeciliGrup={gider:null,gelir:null};
       _iozYilSeciliKatIslem={tip:null,kat:null};
+      _iozYilSeciliAy=0;
     }
     const sel=$("ioz-yil-sec");
     const yilKey=(sel&&sel.value)||String(new Date().getFullYear());
@@ -510,7 +615,7 @@ const IslemlerModule = (() => {
     const ayLbl=ayEtiket(ayKey);
     head.innerHTML=
       '<div class="islemler-kol-baslik">'+
-      '<span class="islemler-kol-ad">Ayl&#305;k Kategori &#214;zet</span>'+
+      '<span class="islemler-kol-ad">Ayl&#305;k &#214;zet</span>'+
       '<div class="islemler-kol-nav">'+
       '<button type="button" class="butce-rapor-btn ioz-ozet-nav-btn" id="ioz-yil-ozet-btn" title="Y&#305;ll&#305;k &#246;zet">Y&#305;ll&#305;k</button>'+
       '<button type="button" class="butce-rapor-btn ioz-ozet-nav-btn" id="ioz-gun-ozet-btn" title="G&#252;nl&#252;k &#246;zet">G&#252;nl&#252;k</button>'+
@@ -567,13 +672,6 @@ const IslemlerModule = (() => {
       var tb=b&&b.tarih?b.tarih:"";
       return ta.localeCompare(tb)||(a.olusturma||0)-(b.olusturma||0)||((a.id||0)-(b.id||0));
     });
-    _bakMap={};
-    var bak=0;
-    for(var i=0;i<_islemler.length;i++){
-      var row=_islemler[i];
-      bak+=row.tip==="gelir"?tutarSayi(row.tutar):-tutarSayi(row.tutar);
-      _bakMap[row.id]=bak;
-    }
     _ozetCache=null;
     _gorunumKatCache={};
   }
@@ -940,6 +1038,7 @@ const IslemlerModule = (() => {
       h+='<div class="ioz-bos">Bu ayda kategorili i\u015flem yok.</div>';
     }else{
       h+=iozOranCubukHtml(ayVer);
+      h+=ayKiyasHtml(ayKey);
       h+=iozGrafikBlokRender(katListe, ayVer, _iozSeciliGrup, {tur:"ay",key:ayKey}, _iozSeciliKatIslem);
     }
 
@@ -1004,6 +1103,8 @@ const IslemlerModule = (() => {
     const gelir=gorunen.filter(i=>i.tip==="gelir").reduce((s,i)=>s+tutarSayi(i.tutar),0);
     const gider=gorunen.filter(i=>i.tip==="gider").reduce((s,i)=>s+tutarSayi(i.tutar),0);
     const net=gelir-gider;
+    /* Tek ayda bu yalniz o ayin farkidir; bakiye devirle birlikte listenin altinda */
+    $("total-net-ad").textContent=$("filter-ay").value==="hepsi"?"Net Bakiye":"Net";
     $("total-gelir").textContent=para(gelir);
     $("total-gider").textContent=para(gider);
     const el=$("total-net");el.textContent=para(net);
@@ -1129,6 +1230,14 @@ const IslemlerModule = (() => {
     return '<div class="empty-state" id="empty-state"><span class="empty-icon">&#128221;</span><p>Henüz işlem yok</p><span>Aşağıdan hızlı giriş yapın</span></div>';
   }
 
+  /** Yalniz ay secilmisken, o aydan onceki butun islemlerin bakiyesi. Oncesi yoksa ya da baska filtre varsa null. */
+  function ayDevri(){
+    var ay=$("filter-ay").value;
+    if(ay==="hepsi"||_listeKatFiltre||_arama.length||$("filter-type").value!=="hepsi"||$("filter-grup").value!=="hepsi")return null;
+    var onceki=_islemler.filter(function(i){return String(i.tarih||"").slice(0,7)<ay;});
+    return onceki.length?Math.round(onceki.reduce(function(s,i){return s+(i.tip==="gelir"?1:-1)*tutarSayi(i.tutar);},0)*100)/100:null;
+  }
+
   function renderList(){
     const liste=$("islem-list");
     if(!liste)return;
@@ -1140,7 +1249,7 @@ const IslemlerModule = (() => {
       return;
     }
     const gruplar={};
-    var gorBak={}, bakiye=0;
+    var devir=ayDevri(), gorBak={}, bakiye=devir||0;
     for(var bi=0;bi<items.length;bi++){
       var br=items[bi];
       var tv=tutarSayi(br.tutar);
@@ -1159,6 +1268,7 @@ const IslemlerModule = (() => {
       const[y,m]=key.split("-");
       var ayBaslik=key==="0000-00"?"Tarihsiz":((AYLAR_TR[parseInt(m,10)-1]||"")+" "+y);
       parts.push("<div class=\"islem-grup-baslik\">"+ayBaslik+"</div>");
+      if(devir!==null)parts.push("<div class=\"islem-devir\"><span>Önceki aydan devir</span><b>"+para(devir)+"</b></div>");
       let ayG=0,ayGi=0;
       for(var j=0;j<grup.length;j++){
         var row=grup[j];
@@ -1171,7 +1281,8 @@ const IslemlerModule = (() => {
     }
     if(Object.keys(gruplar).length){
       var gNet=genG-genGi;
-      parts.push("<div class=\"islem-genel-toplam\"><span class=\"gt-lbl\">TOPLAM:</span><span class=\"gt-gelir\">"+para(genG)+"</span><span class=\"gt-sep\">&#8722;</span><span class=\"gt-gider\">"+para(genGi)+"</span><span class=\"gt-sep\">=</span><span class=\"gt-val\">"+(gNet>=0?"":"-")+para(Math.abs(gNet))+"</span></div>");
+      if(devir!==null)parts.push("<div class=\"islem-genel-toplam\"><span class=\"gt-lbl\">BAKİYE:</span><span class=\"gt-lbl\">Devir "+para(devir)+"</span><span class=\"gt-sep\">"+(gNet<0?"&#8722;":"+")+"</span><span class=\"gt-lbl\">"+para(Math.abs(gNet))+"</span><span class=\"gt-sep\">=</span><span class=\"gt-val\">"+para(devir+gNet)+"</span></div>");
+      else parts.push("<div class=\"islem-genel-toplam\"><span class=\"gt-lbl\">TOPLAM:</span><span class=\"gt-gelir\">"+para(genG)+"</span><span class=\"gt-sep\">&#8722;</span><span class=\"gt-gider\">"+para(genGi)+"</span><span class=\"gt-sep\">=</span><span class=\"gt-val\">"+(gNet>=0?"":"-")+para(Math.abs(gNet))+"</span></div>");
     }
     liste.innerHTML=parts.join("");
   }
@@ -1186,6 +1297,7 @@ const IslemlerModule = (() => {
       o.value=key;o.textContent=AYLAR_TR[parseInt(m)-1]+" "+y;sel.appendChild(o);
     });
     if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+    else if(/^\d{4}-\d{2}$/.test(prev))filterAySenkron(prev); /* islemi olmayan ay secili kalabilir */
     else sel.value="hepsi";
   }
 
@@ -1696,6 +1808,7 @@ const IslemlerModule = (() => {
     });
     function manuelFiltreDegisti(){
       listeKatFiltreTemizle(false);
+      ozetAyEsle();
       listeVeOzetGuncelle();
       guncelleKatFiltreChip();
     }
@@ -1817,6 +1930,16 @@ const IslemlerModule = (() => {
         yillikOzetIcerikGuncelle();
       });
       $("ioz-yil-sec")&&$("ioz-yil-sec").addEventListener("change",yillikOzetIcerikGuncelle);
+      const yilIc=$("ioz-yil-ozet-icerik");
+      yilIc.addEventListener("click",e=>{
+        const git=e.target.closest(".ioz-yil-git"),ay=e.target.closest(".ioz-yil-ay");
+        if(git)ayaGit(git.dataset.ay);
+        else if(ay)yilAySec(Number(ay.dataset.ay));
+      });
+      yilIc.addEventListener("mouseover",e=>{
+        const ay=e.target.closest(".ioz-yil-ay");
+        if(ay&&!ay.classList.contains("active"))yilAySec(Number(ay.dataset.ay));
+      });
       yilModal.addEventListener("click",e=>{if(e.target===yilModal)yillikOzetModalKapat();});
       const yilBox=yilModal.querySelector(".modal-box");
       if(yilBox)yilBox.addEventListener("click",e=>e.stopPropagation());
