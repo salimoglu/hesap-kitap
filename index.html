@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="dns-prefetch" href="https://hesap-kitap-234d1.firebaseapp.com" />
-  <link rel="stylesheet" href="css/style.css?v=20261226ozet" />
+  <link rel="stylesheet" href="css/style.css?v=20261226excel" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" /></noscript>
   <style>
@@ -234,12 +234,13 @@
                   <div class="islemler-kol-nav">
                     <span class="islemler-kol-ay" id="islem-sol-ay"></span>
                     <button type="button" class="butce-rapor-btn" id="tekrar-ac" title="Her ay tekrarlanan i&#351;lemler">&#8635; Tekrarlayan</button>
+                    <button type="button" class="butce-rapor-btn" id="islem-excel" title="Listedeki i&#351;lemleri Excel dosyas&#305; olarak indir">&#8595; Excel</button>
                   </div>
                 </div>
                 <div class="ozet-bar islem-sol-ozet">
                 <div class="ozet-item"><span class="ozet-label">Gelir</span><span class="ozet-val gelir" id="total-gelir">0,00</span></div>
                 <div class="ozet-sep"></div>
-                <div class="ozet-item"><span class="ozet-label">Gider</span><span class="ozet-val gider" id="total-gider">0,00</span></div>
+                <div class="ozet-item"><span class="ozet-label" id="total-gider-ad">Gider</span><span class="ozet-val gider" id="total-gider">0,00</span></div>
                 <div class="ozet-sep"></div>
                 <div class="ozet-item"><span class="ozet-label" id="total-net-ad">Net Bakiye</span><span class="ozet-val net" id="total-net">0,00</span></div>
                 </div>
@@ -645,7 +646,7 @@
   <script defer src="js/vendor/firebase-app-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-database-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-auth-compat-10.14.1.js"></script>
-  <script defer src="js/hk-version.js?v=20261226ozet"></script>
+  <script defer src="js/hk-version.js?v=20261226excel"></script>
   <script defer src="js/hk-xlsx.js?v=20261020vefaexcel"></script>
   <script defer src="js/hk-foto.js?v=20261222fotokonu"></script>
   <script defer src="js/hk-erisim.js?v=20261115duzelt"></script>
@@ -655,8 +656,9 @@
   <script defer src="js/firebase.js?v=20261222yedek"></script>
   <script defer src="js/db.js?v=20261226hizli"></script>
   <script defer src="js/hk-gerial.js?v=20261222gerial"></script>
+  <script defer src="js/hk-islem-excel.js?v=20261226excel"></script>
   <script defer src="js/hk-butce.js?v=20261222gercek"></script>
-  <script defer src="js/modules/islemler.js?v=20261226ozet"></script>
+  <script defer src="js/modules/islemler.js?v=20261226excel"></script>
   <script defer src="js/modules/yukle.js?v=20261226duzelt"></script>
   <script defer src="js/modules/altin.js?v=20261223altin"></script>
   <script defer src="js/modules/kredi.js?v=20261223kredi"></script>
