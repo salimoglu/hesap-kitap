@@ -8,7 +8,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 
 | Sekme | Ne yapar | Dosya |
 |---|---|---|
-| İşlemler | Gelir/gider kaydı, arama; günlük, aylık, yıllık özet | `js/modules/islemler.js` |
+| İşlemler | Gelir/gider kaydı, arama, Excel; günlük, aylık, yıllık özet (birikim ayrı) | `js/modules/islemler.js`, `js/hk-islem-excel.js` |
 | Bütçe (İşlemler içinde) | Aylık plan, gerçekleşen tutar ve Excel raporu | `js/modules/yukle.js`, `js/hk-butce.js` |
 | Tekrarlayan işlemler (İşlemler içinde) | Her ay aynı olan kayıtları günü gelince sorar | `js/modules/tekrar.js` |
 | Yaklaşan ödemeler (İşlemler içinde) | Önümüzdeki 30 günün kart, borç ve tekrarlayan ödemeleri | `js/modules/yaklasan.js` |

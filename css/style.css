@@ -7185,3 +7185,9 @@ button.bk-bes { cursor: pointer; }
 .ioz-yil-tablo table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .ioz-yil-tablo th, .ioz-yil-tablo td { padding: 4px 2px; text-align: right; border-top: 1px solid var(--border); }
 .ioz-yil-tablo th:first-child, .ioz-yil-tablo td:first-child { text-align: left; }
+
+/* —— Islemler: birikim harcamadan ayri —— */
+:is(#tab-islemler, #modal-gunluk-ozet, #modal-yillik-ozet) .ioz-panel-head .ioz-ust-ozet-yatay.ioz-dort { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ioz-ozet-val.birikim, .ioz-kat-tutar.birikim { color: var(--text-primary); }
+.islem-top-bk { color: var(--text-secondary); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#tab-islemler .islem-ay-ozet, #tab-islemler .islem-genel-toplam { flex-wrap: wrap; }

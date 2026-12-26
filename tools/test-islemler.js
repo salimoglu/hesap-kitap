@@ -46,6 +46,7 @@ belge.hidden = false;
 
 function Tarih(a, b, c) { return arguments.length === 0 ? new Date(simdi) : arguments.length === 1 ? new Date(a) : new Date(a, b, c); }
 Tarih.now = function () { return simdi; };
+Tarih.UTC = Date.UTC;
 var islemler = [
   { id: 1, tip: "gider", kategori: "MUTFAK - Manav", tutar: 100, tarih: "2026-11-05", aciklama: "" },
   { id: 2, tip: "gider", kategori: "MUTFAK - Market", tutar: 200, tarih: "2026-12-05", aciklama: "" },
@@ -72,6 +73,9 @@ var p = {
 p.window = p;
 vm.createContext(p);
 vm.runInContext(fs.readFileSync(path.join(KOK, "js/db.js"), "utf8"), p);
+vm.runInContext(fs.readFileSync(path.join(KOK, "js/hk-islem-excel.js"), "utf8"), p);
+var excel = null;
+p.HK_XLSX = { build: async function (s) { return s; }, download: function (s, ad) { excel = { s: s, ad: ad }; } };
 p.IslemlerDB = depo(islemler);
 p.KategorilerDB = depo(kategoriler);
 vm.runInContext(fs.readFileSync(path.join(KOK, "js/modules/islemler.js"), "utf8") + "\nthis.M = IslemlerModule;", p);
@@ -206,6 +210,27 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   assert("12 ay", (yil.match(/class="ioz-yil-ay/g) || []).length === 12 && yil.indexOf("<b>Aralık</b>") > 0 && yil.indexOf('eksen">1.000<') > 0, yil.slice(0, 900));
   await $("ioz-yil-ozet-icerik").tetikle("click", { target: { closest: function (s) { return s === ".ioz-yil-git" ? { dataset: { ay: "2026-11" } } : null; } } });
   assert("aya gidildi", $("filter-ay").value === "2026-11" && $("modal-yillik-ozet").classList.contains("hidden") && satirSayisi() === 3);
+  $("filter-ay").value = "hepsi";
+  await $("filter-ay").tetikle("change");
+
+  /* Birikim harcamadan ayri: Aralikta 550 harcama, 200 konan, 50 cekilen */
+  islemler.push({ id: 60, tip: "gider", kategori: "BİRİKİM - Altın", tutar: 200, tarih: "2026-12-10", aciklama: "<not> & 1" }, { id: 61, tip: "gelir", kategori: "BİRİKİM - Altın", tutar: 50, tarih: "2026-12-11" });
+  await p.M.yukle({ zorla: true });
+  $("filter-ay").value = "2026-12";
+  await $("filter-ay").tetikle("change");
+  assert("harcama birikimsiz", $("total-gider").textContent === "550,00" && $("total-gelir").textContent === "0,00" && $("total-net").textContent === "-700,00" && $("total-gider-ad").textContent === "Harcama", $("total-gider").textContent);
+  assert("birikim satiri", $("ozet-bk").textContent.indexOf("konan 200,00") > 0 && $("ozet-bk").textContent.indexOf("çekilen 50,00") > 0);
+  assert("ay satirinda birikim", liste().indexOf("🏦 150,00") > 0 && liste().indexOf('gt-val">160,00') > 0);
+  var bas = $("ioz-panel-head").innerHTML, govde = $("islem-kat-ozet-scroll").innerHTML;
+  assert("ozet basligi", />Harcama<.*550,00.*>Birikim<.*>150,00.*>Kalan<.*-700,00/.test(bas), bas);
+  assert("ozet govdesi", govde.indexOf("Toplam Harcama") > 0 && govde.indexOf("Birikime konan") > 0 && govde.indexOf('data-ioz-grup="BİRİKİM"') < 0);
+  assert("konan ve cekilen ayri sayilir", (govde.match(/>1 işlem</g) || []).length === 2, govde);
+  /* Excel ekrandaki listeyi verir */
+  await $("islem-excel").tetikle("click");
+  var sy = excel.s.sheets[0], hucre = function (r, c) { var x = sy.rows[r - 1].cells.find(function (h) { return h.c === c; }); return x && x.v; };
+  assert("excel adi", excel.ad === "HesapKitap_Islemler_2026-12.xlsx" && sy.table.ref === "A4:H8", excel.ad + sy.table.ref);
+  assert("excel satiri", hucre(5, 0) === 46361 && hucre(5, 6) === 250 && hucre(5, 7) === 610 && hucre(7, 1) === "Birikim" && hucre(8, 5) === 50 && hucre(8, 7) === 160, JSON.stringify(sy.rows[4]));
+  assert("excel toplami", hucre(10, 7) === 860 && hucre(11, 5) === 50 && hucre(11, 6) === 750 && hucre(11, 7) === 160 && hucre(12, 6) === 550 && hucre(13, 6) === 150);
   $("filter-ay").value = "hepsi";
   await $("filter-ay").tetikle("change");
 
