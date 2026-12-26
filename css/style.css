@@ -7196,3 +7196,7 @@ button.bk-bes { cursor: pointer; }
 .islem-kopyala { align-self: flex-start; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; color: var(--gold); font-family: var(--font-body); font-size: 13px; font-weight: 700; cursor: pointer; }
 #kat-sil-tasi { margin-top: 12px; }
 .kat-sil-not { margin: 0; font-size: 12px; color: var(--text-muted); }
+
+/* —— Islemlerde tarih araligi —— */
+.islem-aralik { gap: 6px; color: var(--text-muted); }
+.islem-aralik .islem-ara-inp { padding: 0 8px; }

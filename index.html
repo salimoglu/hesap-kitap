@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="dns-prefetch" href="https://hesap-kitap-234d1.firebaseapp.com" />
-  <link rel="stylesheet" href="css/style.css?v=20261226tasi" />
+  <link rel="stylesheet" href="css/style.css?v=20261226aralik" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" /></noscript>
   <style>
@@ -257,11 +257,17 @@
                 </select>
                 <div class="ay-nav">
                   <button class="ay-nav-btn" id="ay-nav-prev" type="button" title="&#214;nceki ay">&#9664;</button>
-                  <select id="filter-ay" class="filter-select ay-nav-select" title="Ay se&#231;"><option value="hepsi">T&#252;m Aylar</option></select>
+                  <select id="filter-ay" class="filter-select ay-nav-select" title="Ay se&#231;"><option value="hepsi">T&#252;m Aylar</option><option value="aralik">Tarih aral&#305;&#287;&#305;</option></select>
                   <button class="ay-nav-btn" id="ay-nav-next" type="button" title="Sonraki ay">&#9654;</button>
                 </div>
                 <button class="btn-islem-ara" id="islem-ara-ac" type="button" title="Ara" aria-label="&#304;&#351;lemlerde ara" aria-expanded="false" aria-controls="islem-ara-kutu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg></button>
                 <button class="btn-yeni-kat-bar" id="btn-yeni-kat-bar" type="button" title="Kategoriler">&#9776; Kategoriler</button>
+              </div>
+              <div class="islem-ara-kutu islem-aralik hidden" id="aralik-kutu" role="group" aria-label="Tarih aral&#305;&#287;&#305;">
+                <input type="date" id="aralik-bas" class="islem-ara-inp" aria-label="Ba&#351;lang&#305;&#231; tarihi" title="Ba&#351;lang&#305;&#231; tarihi" />
+                <span aria-hidden="true">&#8211;</span>
+                <input type="date" id="aralik-bit" class="islem-ara-inp" aria-label="Biti&#351; tarihi" title="Biti&#351; tarihi" />
+                <button type="button" class="islem-ara-kapat" id="aralik-kapat" title="Tarih aral&#305;&#287;&#305;n&#305; kald&#305;r" aria-label="Tarih aral&#305;&#287;&#305;n&#305; kald&#305;r">&#10005;</button>
               </div>
               <div class="islem-ara-kutu hidden" id="islem-ara-kutu">
                 <input type="text" id="islem-ara" class="islem-ara-inp" placeholder="A&#231;&#305;klama, kategori, tutar veya tarih" aria-label="&#304;&#351;lemlerde ara" maxlength="60" autocomplete="off" spellcheck="false" enterkeyhint="search" />
@@ -652,7 +658,7 @@
   <script defer src="js/vendor/firebase-app-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-database-compat-10.14.1.js"></script>
   <script defer src="js/vendor/firebase-auth-compat-10.14.1.js"></script>
-  <script defer src="js/hk-version.js?v=20261226tasi"></script>
+  <script defer src="js/hk-version.js?v=20261226aralik"></script>
   <script defer src="js/hk-xlsx.js?v=20261020vefaexcel"></script>
   <script defer src="js/hk-foto.js?v=20261222fotokonu"></script>
   <script defer src="js/hk-erisim.js?v=20261115duzelt"></script>
@@ -662,9 +668,9 @@
   <script defer src="js/firebase.js?v=20261222yedek"></script>
   <script defer src="js/db.js?v=20261226hizli"></script>
   <script defer src="js/hk-gerial.js?v=20261222gerial"></script>
-  <script defer src="js/hk-islem-excel.js?v=20261226excel"></script>
+  <script defer src="js/hk-islem-excel.js?v=20261226aralik"></script>
   <script defer src="js/hk-butce.js?v=20261222gercek"></script>
-  <script defer src="js/modules/islemler.js?v=20261226tasi"></script>
+  <script defer src="js/modules/islemler.js?v=20261226aralik"></script>
   <script defer src="js/modules/yukle.js?v=20261226duzelt"></script>
   <script defer src="js/modules/altin.js?v=20261223altin"></script>
   <script defer src="js/modules/kredi.js?v=20261223kredi"></script>
