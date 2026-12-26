@@ -2544,6 +2544,11 @@ html:not(.hk-erisim-hazir) .tab-panel[data-hk-ozel="1"] { display: none !importa
   margin: 0;
 }
 .modal-sm { max-height: min(60dvh, calc(100dvh - 32px)); }
+/* Gunluk/yillik ozet penceresinin ustunde acilir */
+#modal-islem,
+#modal-sil {
+  z-index: 540;
+}
 #modal-kat-duzenle,
 #modal-kat-sil {
   z-index: 560;

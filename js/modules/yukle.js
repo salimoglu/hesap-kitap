@@ -57,7 +57,7 @@ function vfKonumFiltreId(filtre){
 /* ===== BUTCE MODULE ===== */
 var ButceModule=(function(){
 var $=function(id){return document.getElementById(id);};
-var AYLAR=["Ocak","Subat","Mart","Nisan","Mayis","Haziran","Temmuz","Agustos","Eylul","Ekim","Kasim","Aralik"];
+var AYLAR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 var _ay=new Date().getMonth(),_yil=new Date().getFullYear(),_veri={};
 var _gizli={gelir:[],zorunlu:[],istege:[],yatirim:[]};
 var _ekstra={gelir:[],zorunlu:[],istege:[],yatirim:[]};
@@ -747,7 +747,7 @@ function butceExcelDosyasi(ek){
         tabSelected:true,
         hideGrid:true,
         freezeRow:headRow,
-        footer:"&LHesap Kitap&CAylik Butce / "+donem+"&RSayfa &P / &N",
+        footer:"&LHesap Kitap&CAylık Bütçe / "+donem+"&RSayfa &P / &N",
         margins:{left:0.4,right:0.4,top:0.38,bottom:0.36,header:0.18,footer:0.2},
         cols:[{min:1,max:1,width:36},{min:2,max:2,width:16},{min:3,max:3,width:11}],
         rows:raporRows,
@@ -757,7 +757,7 @@ function butceExcelDosyasi(ek){
         name:"Veri",
         hideGrid:false,
         freezeRow:1,
-        footer:"&LHesap Kitap&CButce verisi&RSayfa &P / &N",
+        footer:"&LHesap Kitap&CBütçe verisi&RSayfa &P / &N",
         cols:[{min:1,max:1,width:22},{min:2,max:2,width:32},{min:3,max:3,width:16},{min:4,max:4,width:12},{min:5,max:5,width:14}],
         rows:veriRows,
         table:{name:"ButceVeri",ref:veriRef,columns:["Bölüm","Kategori","Tutar","Pay","Tür"],style:"TableStyleMedium2"}
