@@ -82,6 +82,7 @@ node tools/test-onbellek.js
 node tools/test-yedek.js
 node tools/test-butce.js
 node tools/test-birikim.js
+node tools/test-islemler.js
 node tools/test-arabam.js
 node tools/test-alacak.js
 node tools/test-kredi.js

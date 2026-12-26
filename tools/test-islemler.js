@@ -1,0 +1,162 @@
+/* Islemler ekrani: ay degisince liste, tarih tazeleme, kategori adi cakismasi, bos liste mesajlari. */
+var fs = require("fs");
+var path = require("path");
+var vm = require("vm");
+/* Eski surumle karsilastirmak icin: HK_KOK=<klasor> */
+var KOK = process.env.HK_KOK || path.join(__dirname, "..");
+
+function assert(ad, cond, detay) {
+  if (cond) return;
+  console.error("FAIL", ad, detay === undefined ? "" : detay);
+  process.exitCode = 1;
+}
+
+/* —— Ekranin yerini tutan basit ogeler —— */
+function oge(id) {
+  var sinif = {}, olay = {}, ic = "";
+  var o = {
+    id: id, value: "", style: {}, options: [], dataset: {}, scrollTop: 0, scrollHeight: 0, clientHeight: 0,
+    classList: {
+      add: function (s) { sinif[s] = 1; }, remove: function (s) { delete sinif[s]; }, contains: function (s) { return !!sinif[s]; },
+      toggle: function (s, v) { if (v === undefined ? !sinif[s] : v) sinif[s] = 1; else delete sinif[s]; }
+    },
+    addEventListener: function (ad, f) { (olay[ad] = olay[ad] || []).push(f); },
+    tetikle: function (ad, e) { return Promise.all((olay[ad] || []).map(function (f) { return f(e || {}); })); },
+    setAttribute: function () {}, getAttribute: function () { return null; }, focus: function () {}, blur: function () {}, select: function () {},
+    appendChild: function (c) { if (c.value !== undefined) o.options.push(c); }, remove: function (i) { o.options.splice(i, 1); }, add: function (c) { o.options.push(c); },
+    querySelector: function () { return oge(""); }, querySelectorAll: function () { return []; }, closest: function () { return null; }, contains: function () { return false; }
+  };
+  Object.defineProperty(o, "innerHTML", { get: function () { return ic; }, set: function (v) { ic = v; o.options = []; } });
+  Object.defineProperty(o, "textContent", {
+    get: function () { return ic; },
+    set: function (v) { ic = String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  });
+  return o;
+}
+
+var ogeler = {}, belge = oge("document"), uyarilar = [], simdi = new Date(2026, 11, 26, 23, 50).getTime();
+function $(id) { return ogeler[id] || (ogeler[id] = oge(id)); }
+belge.getElementById = $;
+belge.createElement = function () { return oge(""); };
+belge.querySelector = function (s) { return $(s); };
+belge.body = oge("body");
+belge.hidden = false;
+["filter-type", "filter-ay", "filter-grup"].forEach(function (id) { $(id).value = "hepsi"; $(id).options.push({ value: "hepsi" }); });
+["modal-gunluk-ozet", "modal-yillik-ozet", "islem-ara-kutu", "modal-islem"].forEach(function (id) { $(id).classList.add("hidden"); });
+
+function Tarih(a, b, c) { return arguments.length === 0 ? new Date(simdi) : arguments.length === 1 ? new Date(a) : new Date(a, b, c); }
+Tarih.now = function () { return simdi; };
+var islemler = [
+  { id: 1, tip: "gider", kategori: "MUTFAK - Manav", tutar: 100, tarih: "2026-11-05", aciklama: "" },
+  { id: 2, tip: "gider", kategori: "MUTFAK - Market", tutar: 200, tarih: "2026-12-05", aciklama: "" },
+  { id: 3, tip: "gider", kategori: "MUTFAK - Manav", tutar: 300, tarih: "2026-12-06", aciklama: "" }
+];
+var kategoriler = [
+  { id: 11, tip: "gider", grup: "MUTFAK", ad: "Manav" }, { id: 12, tip: "gider", grup: "MUTFAK", ad: "Market" },
+  { id: 13, tip: "gider", grup: "EV", ad: "Market" }
+];
+function depo(l) {
+  return {
+    getAll: async function () { return l.map(function (x) { return Object.assign({}, x); }); },
+    add: async function (x) { l.push(Object.assign({ id: 100 + l.length }, x)); },
+    update: async function (x) { var i = l.findIndex(function (y) { return y.id === x.id; }); l[i] = Object.assign({}, l[i], x); }
+  };
+}
+var p = {
+  console: console, setTimeout: function (f) { f(); }, clearTimeout: function () {}, requestAnimationFrame: function (f) { f(); },
+  document: belge, localStorage: { getItem: function () { return null; }, setItem: function () {} },
+  alert: function (m) { uyarilar.push(m); }, Option: function (t, v) { this.value = v; }, Date: Tarih
+};
+p.window = p;
+vm.createContext(p);
+vm.runInContext(fs.readFileSync(path.join(KOK, "js/db.js"), "utf8"), p);
+p.IslemlerDB = depo(islemler);
+p.KategorilerDB = depo(kategoriler);
+vm.runInContext(fs.readFileSync(path.join(KOK, "js/modules/islemler.js"), "utf8") + "\nthis.M = IslemlerModule;", p);
+
+function liste() { return $("islem-list").innerHTML; }
+function satirSayisi() { return (liste().match(/class="islem-row (gelir|gider)/g) || []).length; }
+/* Ozette kategoriye dokunma */
+function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip, kat); }
+
+(async function () {
+  await p.M.init();
+  assert("butun islemler", satirSayisi() === 3, satirSayisi());
+  assert("ay basligi Turkce", liste().indexOf("Aralık 2026") > 0 && liste().indexOf("Kasım 2026") > 0);
+
+  /* Ay degisince kategori secimi listeden de kalkar */
+  ozetKategori("gider", "MUTFAK - Manav");
+  assert("kategoriye suzuldu", satirSayisi() === 1, satirSayisi());
+  $("ioz-geri").onclick();
+  assert("filtre etiketi kalkti", $("filtre-kat-chip").classList.contains("hidden"));
+  assert("liste yenilendi", satirSayisi() === 2, satirSayisi());
+
+  /* Bos liste sebebini soyler */
+  $("filter-ay").value = "hepsi";
+  $("filter-type").value = "gelir";
+  await $("filter-type").tetikle("change");
+  assert("filtre bos", liste().indexOf("Bu filtrede işlem yok") > 0 && liste().indexOf("Henüz işlem yok") < 0, liste());
+  $("filter-type").value = "hepsi";
+  await $("filter-type").tetikle("change");
+  assert("filtre kalkti", satirSayisi() === 3);
+
+  /* Ozet pencereleri kendi donemini soyler ve kayitla birlikte yenilenir */
+  $("ioz-gun-ozet-btn").onclick();
+  var gun = $("ioz-gun-ozet-icerik");
+  /* Acilis tarihi bugundur; 5 Aralik secilir */
+  $("ioz-gun-tarih").value = "2026-12-05";
+  await $("ioz-gun-tarih").tetikle("change");
+  assert("gunluk mesaj", gun.innerHTML.indexOf("Bu günde gelir yok.") > 0 && gun.innerHTML.indexOf("Bu ayda") < 0, gun.innerHTML);
+  islemler[1].tutar = 250;
+  await p.M.yukle({ zorla: true });
+  assert("acik ozet yenilendi", gun.innerHTML.indexOf("250,00") > 0);
+  $("modal-gunluk-ozet").classList.add("hidden");
+  $("ioz-yil-ozet-btn").onclick();
+  assert("yillik mesaj", $("ioz-yil-ozet-icerik").innerHTML.indexOf("Bu yılda gelir yok.") > 0);
+  $("modal-yillik-ozet").classList.add("hidden");
+
+  /* Gece yarisindan sonra tarih bugune gelir; elle secilen kalir */
+  var t = $("hg-tarih");
+  assert("ilk tarih", t.value === "2026-12-26", t.value);
+  simdi += 20 * 60000;
+  await belge.tetikle("visibilitychange");
+  assert("tarih yeni gune gecti", t.value === "2026-12-27", t.value);
+  t.value = "2026-12-20";
+  simdi += 864e5;
+  await belge.tetikle("visibilitychange");
+  assert("elle secilen tarih kaldi", t.value === "2026-12-20", t.value);
+
+  /* Kategori adi */
+  async function yenidenAdlandir(kat, grup, ad) {
+    uyarilar = [];
+    $("kat-liste-wrap").appendChild = function () {};
+    var satirlar = [], asil = belge.createElement;
+    belge.createElement = function () {
+      var o = oge(""), dugme = {};
+      o.querySelector = function (s) { return dugme[s] || (dugme[s] = oge(s)); };
+      satirlar.push(o);
+      return o;
+    };
+    await $("kat-tab-gider").tetikle("click");
+    belge.createElement = asil;
+    var satir = satirlar.find(function (o) {
+      return kat.ad ? o.className === "kat-satir" && o.innerHTML.indexOf(">" + kat.ad + "<") > 0 : o.className === "kat-grup-baslik" && o.innerHTML.indexOf(kat.grup) === 0;
+    });
+    await satir.querySelector(kat.ad ? ".duzenle" : ".kat-grup-duzenle-btn").tetikle("click");
+    $("inp-duz-grup").value = grup;
+    $("inp-duz-ad").value = ad || "";
+    await $("kat-duz-kaydet").tetikle("click");
+  }
+  await yenidenAdlandir({ ad: "Manav" }, "MUTFAK", "market");
+  assert("ayni ad engellendi", uyarilar.length === 1 && kategoriler[0].ad === "Manav" && islemler[0].kategori === "MUTFAK - Manav", JSON.stringify(uyarilar));
+  await yenidenAdlandir({ grup: "EV" }, "MUTFAK");
+  assert("grupta ayni ad engellendi", uyarilar.length === 1 && kategoriler[2].grup === "EV", JSON.stringify(uyarilar));
+  await yenidenAdlandir({ ad: "Manav" }, "MUTFAK", "MANAV");
+  assert("yazim duzeltmesi serbest", !uyarilar.length && kategoriler[0].ad === "MANAV", JSON.stringify(uyarilar));
+  await yenidenAdlandir({ ad: "MANAV" }, "MUTFAK", "Sebze");
+  assert("yeni ad islemlere gecti", !uyarilar.length && islemler[0].kategori === "MUTFAK - Sebze" && islemler[2].kategori === "MUTFAK - Sebze", islemler[0].kategori);
+  await yenidenAdlandir({ grup: "EV" }, "KONUT");
+  assert("grup adi degisti", !uyarilar.length && kategoriler[2].grup === "KONUT");
+
+  if (!process.exitCode) console.log("islemler ekrani tamam");
+})().catch(function (e) { console.error("FAIL", e); process.exitCode = 1; });
