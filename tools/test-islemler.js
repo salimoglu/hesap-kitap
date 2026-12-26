@@ -42,6 +42,7 @@ belge.querySelector = function (s) { return $(s); };
 belge.body = oge("body");
 belge.hidden = false;
 ["filter-type", "filter-ay", "filter-grup"].forEach(function (id) { $(id).value = "hepsi"; $(id).options.push({ value: "hepsi" }); });
+$("filter-ay").options.push({ value: "aralik" });
 ["modal-gunluk-ozet", "modal-yillik-ozet", "islem-ara-kutu", "modal-islem"].forEach(function (id) { $(id).classList.add("hidden"); });
 
 function Tarih(a, b, c) { return arguments.length === 0 ? new Date(simdi) : arguments.length === 1 ? new Date(a) : new Date(a, b, c); }
@@ -298,6 +299,37 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   assert("kopya bugune", islemler.length === toplam + 1 && kopya.tarih === "2026-12-26" && kopya.tutar === 1250.75 && kopya.tip === "gider" && islemler.find(function (i) { return i.id === 3; }).tutar === 300, JSON.stringify(kopya));
   await geriAl.f();
   assert("kopya geri alindi", islemler.length === toplam);
+
+  /* Tarih araligi */
+  islemler.length = 0;
+  [["2026-10-20", "gelir", 1000], ["2026-11-14", "gider", 100], ["2026-11-15", "gider", 10], ["2026-12-14", "gider", 20], ["2026-12-15", "gider", 40]].forEach(function (x, i) {
+    islemler.push({ id: i + 1, tip: x[1], kategori: "MUTFAK - Market", tutar: x[2], tarih: x[0], aciklama: "" });
+  });
+  async function sec(id, v) { $(id).value = v; await $(id).tetikle("change"); }
+  await p.M.yukle({ zorla: true });
+  await sec("filter-ay", "2026-11");
+  assert("aralik kutusu kapali", $("aralik-kutu").classList.contains("hidden"));
+  await sec("filter-ay", "aralik");
+  assert("aralik secili ayla acilir", $("aralik-bas").value === "2026-11-01" && $("aralik-bit").value === "2026-11-30" && !$("aralik-kutu").classList.contains("hidden") && satirSayisi() === 2, $("aralik-bit").value);
+  await sec("aralik-bas", "2026-11-15");
+  await sec("aralik-bit", "2026-12-14");
+  assert("uclar dahil", satirSayisi() === 2, satirSayisi());
+  assert("devir bir kez, araliktan onceki", liste().split("Önceki günlerden devir</span><b>900,00").length === 2 && liste().indexOf('gt-val">870,00') > 0, liste());
+  $("ioz-geri").onclick();
+  await p.M.yukle({ zorla: true });
+  assert("ozet ayi ve yenileme araligi bozmaz", $("filter-ay").value === "aralik" && satirSayisi() === 2);
+  await $("islem-excel").tetikle("click");
+  assert("excel araligi", excel.ad === "HesapKitap_Islemler_2026-11-15_2026-12-14.xlsx" && excel.s.title.indexOf("15.11.2026 – 14.12.2026") > 0 && JSON.stringify(excel.s).indexOf("Bakiye önceki günlerden devirle") > 0, excel.ad);
+  await sec("aralik-bas", "2026-12-20");
+  assert("ters aralik duzelir", satirSayisi() === 2 && liste().indexOf("15.12.2026") > 0, satirSayisi());
+  await sec("aralik-bit", "");
+  await sec("aralik-bas", "2026-12-14");
+  assert("bitissiz", satirSayisi() === 2);
+  await $("ay-nav-prev").tetikle("click");
+  assert("ok ile aya donus", $("filter-ay").value === "2026-12" && $("aralik-kutu").classList.contains("hidden"));
+  await sec("filter-ay", "aralik");
+  await $("aralik-kapat").tetikle("click");
+  assert("aralik kalkti", $("filter-ay").value === "hepsi" && satirSayisi() === 5 && $("aralik-kutu").classList.contains("hidden"));
 
   if (!process.exitCode) console.log("islemler ekrani tamam");
 })().catch(function (e) { console.error("FAIL", e); process.exitCode = 1; });

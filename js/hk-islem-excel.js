@@ -1,5 +1,5 @@
 /* hk-islem-excel.js — ekrandaki islem listesinin Excel tanimi (ekrandan bagimsiz).
-   v: { baslik, simdi, devir (yoksa null), satirlar: [{ tarih, tur, grup, ad, aciklama, gelir, gider, bakiye }],
+   v: { baslik, simdi, devir (yoksa null), devirOnce ("Önceki aydan"), satirlar: [{ tarih, tur, grup, ad, aciklama, gelir, gider, bakiye }],
         toplam: { gelir, gider, net }, birikim (yoksa null), harcama } */
 var HK_ISLEM_EXCEL = (function () {
   "use strict";
@@ -28,6 +28,7 @@ var HK_ISLEM_EXCEL = (function () {
   }
 
   function tanim(v) {
+    v = Object.assign({ devirOnce: "Önceki aydan" }, v);
     var rows = [], r = 1;
     function ekle(cells) { rows.push({ r: r, cells: cells }); return r++; }
     function metin(c, m, s) { return { c: c, t: "s", s: s || S.duz, v: m || "" }; }
@@ -41,7 +42,7 @@ var HK_ISLEM_EXCEL = (function () {
     }
     ekle([metin(0, "İşlemler — " + v.baslik, S.baslik)]);
     ekle([metin(0, v.satirlar.length + " işlem · Oluşturma: " + v.simdi.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) +
-      " · Tutarlar Türk Lirası" + (v.devir === null ? "" : " · Bakiye önceki aydan devirle başlar: " + v.devir.toLocaleString("tr-TR", { minimumFractionDigits: 2 })), S.not)]);
+      " · Tutarlar Türk Lirası" + (v.devir === null ? "" : " · Bakiye " + v.devirOnce.toLocaleLowerCase("tr") + " devirle başlar: " + v.devir.toLocaleString("tr-TR", { minimumFractionDigits: 2 })), S.not)]);
     ekle([]);
     var bas = ekle(KOLON.map(function (k, i) { return metin(i, k, S.kolon); }));
     v.satirlar.forEach(function (x) {
@@ -52,7 +53,7 @@ var HK_ISLEM_EXCEL = (function () {
     });
     var son = r - 1;
     ekle([]); /* tablo ile toplam arasi bos: siralarken toplam karismasin */
-    if (v.devir !== null) toplamSatiri("Önceki aydan devir", null, null, v.devir);
+    if (v.devir !== null) toplamSatiri(v.devirOnce + " devir", null, null, v.devir);
     toplamSatiri("Toplam", v.toplam.gelir, v.toplam.gider, (v.devir || 0) + v.toplam.net);
     if (v.birikim !== null) {
       toplamSatiri("Harcama (birikim hariç)", null, v.harcama, null);

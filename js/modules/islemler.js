@@ -176,6 +176,26 @@ const IslemlerModule = (() => {
     return AYLAR_TR[parseInt(p[1],10)-1]+" "+p[0];
   }
 
+  /** Ay filtresinde tek bir ay secili mi ("hepsi" ya da "aralik" degil) */
+  function tekAyMi(v){return /^\d{4}-\d{2}$/.test(v);}
+
+  /** Secili tarih araligi {bas,bit}; bos uc sinirsizdir. Aralik secili degilse null. Ters yazilan uclar yer degistirir. */
+  function tarihAraligi(){
+    if($("filter-ay").value!=="aralik")return null;
+    var bas=$("aralik-bas").value||"",bit=$("aralik-bit").value||"";
+    return bas&&bit&&bas>bit?{bas:bit,bit:bas}:{bas:bas,bit:bit};
+  }
+  function aralikEtiket(a){
+    if(a.bas&&a.bit)return a.bas===a.bit?tarihSaat(a.bas):tarihSaat(a.bas)+" – "+tarihSaat(a.bit);
+    return a.bas?tarihSaat(a.bas)+" ve sonrası":a.bit?tarihSaat(a.bit)+" ve öncesi":"Tüm tarihler";
+  }
+  /** Ilk acilista ozetteki ayin basi ve sonu gelir; sonra son yazilan aralik kalir. */
+  function aralikVarsayilan(){
+    if($("aralik-bas").value||$("aralik-bit").value)return;
+    $("aralik-bas").value=iozAyKey()+"-01";
+    $("aralik-bit").value=iozAyKey()+"-"+String(new Date(_iozYil,_iozAy+1,0).getDate()).padStart(2,"0");
+  }
+
   function iozAyKey(){
     return _iozYil+"-"+String(_iozAy+1).padStart(2,"0");
   }
@@ -203,8 +223,8 @@ const IslemlerModule = (() => {
 
   /** Ozetten secilen kategori eski aya aittir: secim kalkinca sol liste de yenilenmeli. */
   function iozAyDegisti(){
-    /* Liste tek ayi gosteriyorsa ozetle birlikte gider; "Tum Aylar" secimi bozulmaz */
-    var tekAy=$("filter-ay").value!=="hepsi",listeDegisir=tekAy||!!_listeKatFiltre;
+    /* Liste tek ayi gosteriyorsa ozetle birlikte gider; "Tum Aylar" ve tarih araligi bozulmaz */
+    var tekAy=tekAyMi($("filter-ay").value),listeDegisir=tekAy||!!_listeKatFiltre;
     _iozSeciliGrup={gider:null,gelir:null};
     listeKatFiltreTemizle(false);
     if(tekAy)filterAySenkron(iozAyKey());
@@ -215,7 +235,7 @@ const IslemlerModule = (() => {
   /** Listede ay secilince ozet de o aya gecer. */
   function ozetAyEsle(){
     var ay=$("filter-ay").value;
-    if(ay==="hepsi"||ay===iozAyKey())return;
+    if(!tekAyMi(ay)||ay===iozAyKey())return;
     _iozYil=Number(ay.slice(0,4));
     _iozAy=Number(ay.slice(5,7))-1;
     _iozSeciliGrup={gider:null,gelir:null};
@@ -708,6 +728,7 @@ const IslemlerModule = (() => {
 
   function kolBaslikAyMetni(){
     const filtreAy=$("filter-ay");
+    if(tarihAraligi())return "Tarih aralığı";
     if(filtreAy&&filtreAy.value&&filtreAy.value!=="hepsi")return ayEtiket(filtreAy.value);
     return "Tüm aylar";
   }
@@ -1211,10 +1232,13 @@ const IslemlerModule = (() => {
   }
 
   function filtreliIslemler(){
-    const tip=$("filter-type").value,ay=$("filter-ay").value,grup=$("filter-grup").value;
+    const tip=$("filter-type").value,ay=$("filter-ay").value,grup=$("filter-grup").value,aralik=tarihAraligi();
     return _islemler.filter(i=>{
       if(tip!=="hepsi"&&i.tip!==tip)return false;
-      if(ay!=="hepsi"){
+      if(aralik){
+        if((aralik.bas||aralik.bit)&&!i.tarih)return false;
+        if(aralik.bas&&i.tarih<aralik.bas||aralik.bit&&i.tarih>aralik.bit)return false;
+      }else if(ay!=="hepsi"){
         if(!i.tarih||!i.tarih.startsWith(ay))return false;
       }
       if(grup!=="hepsi"){
@@ -1250,13 +1274,15 @@ const IslemlerModule = (() => {
     return '<div class="empty-state" id="empty-state"><span class="empty-icon">&#128221;</span><p>Henüz işlem yok</p><span>Aşağıdan hızlı giriş yapın</span></div>';
   }
 
-  /** Yalniz ay secilmisken, o aydan onceki butun islemlerin bakiyesi. Oncesi yoksa ya da baska filtre varsa null. */
+  /** Yalniz ay ya da tarih araligi secilmisken, ondan onceki butun islemlerin bakiyesi. Oncesi yoksa ya da baska filtre varsa null. */
   function ayDevri(){
-    var ay=$("filter-ay").value;
-    if(ay==="hepsi"||_listeKatFiltre||_arama.length||$("filter-type").value!=="hepsi"||$("filter-grup").value!=="hepsi")return null;
-    var onceki=_islemler.filter(function(i){return String(i.tarih||"").slice(0,7)<ay;});
+    var aralik=tarihAraligi(),bas=aralik?aralik.bas:$("filter-ay").value;
+    if(!bas||bas==="hepsi"||_listeKatFiltre||_arama.length||$("filter-type").value!=="hepsi"||$("filter-grup").value!=="hepsi")return null;
+    var onceki=_islemler.filter(function(i){return String(i.tarih||"")<bas;});
     return onceki.length?Math.round(onceki.reduce(function(s,i){return s+(i.tip==="gelir"?1:-1)*tutarSayi(i.tutar);},0)*100)/100:null;
   }
+
+  function devirOnce(){return tarihAraligi()?"Önceki günlerden":"Önceki aydan";}
 
   /** "gelir − harcama − 🏦birikim = kalan" */
   function toplamSatirHtml(t,on){
@@ -1270,6 +1296,8 @@ const IslemlerModule = (() => {
     const liste=$("islem-list");
     if(!liste)return;
     const items=filtreliIslemler();
+    $("aralik-kutu").classList.toggle("hidden",!tarihAraligi());
+    guncelleKolBaslikAy();
     renderSummary();
     var sayi=$("islem-ara-sayi");if(sayi)sayi.textContent=_arama.length?items.length+" sonuç":"";
     if(!items.length){
@@ -1290,12 +1318,15 @@ const IslemlerModule = (() => {
       if(!gruplar[k])gruplar[k]=[];
       gruplar[k].push(it);
     }
-    var parts=[];
+    var parts=[],devirYazildi=false;
     for(const [key,grup] of Object.entries(gruplar)){
       const[y,m]=key.split("-");
       var ayBaslik=key==="0000-00"?"Tarihsiz":((AYLAR_TR[parseInt(m,10)-1]||"")+" "+y);
       parts.push("<div class=\"islem-grup-baslik\">"+ayBaslik+"</div>");
-      if(devir!==null)parts.push("<div class=\"islem-devir\"><span>Önceki aydan devir</span><b>"+para(devir)+"</b></div>");
+      if(devir!==null&&!devirYazildi){
+        devirYazildi=true; /* aralik birden cok aya yayilabilir: devir yalniz basta */
+        parts.push("<div class=\"islem-devir\"><span>"+devirOnce()+" devir</span><b>"+para(devir)+"</b></div>");
+      }
       for(var j=0;j<grup.length;j++){
         var row=grup[j];
         parts.push(rowHtml(row,gorBak[row.id]));
@@ -1314,8 +1345,8 @@ const IslemlerModule = (() => {
   async function excelIndir(){
     var items=filtreliIslemler();
     if(!items.length){alert("Listede işlem yok.");return;}
-    var ay=$("filter-ay").value,tip=$("filter-type").value,grup=$("filter-grup").value,devir=ayDevri(),bakiye=devir||0;
-    var baslik=[ay==="hepsi"?"Tüm aylar":ayEtiket(ay)];
+    var ay=$("filter-ay").value,tip=$("filter-type").value,grup=$("filter-grup").value,aralik=tarihAraligi(),devir=ayDevri(),bakiye=devir||0;
+    var baslik=[aralik?aralikEtiket(aralik):ay==="hepsi"?"Tüm aylar":ayEtiket(ay)];
     if(tip!=="hepsi")baslik.push(tip==="gelir"?"Gelir":"Gider");
     if(grup!=="hepsi")baslik.push(grup);
     if(_listeKatFiltre)baslik.push(_listeKatFiltre.kat);
@@ -1331,10 +1362,10 @@ const IslemlerModule = (() => {
     var top=islemToplam(items);
     try{
       var bytes=await HK_XLSX.build(HK_ISLEM_EXCEL.tanim({
-        baslik:baslik.join(" · "),simdi:new Date(),devir:devir,satirlar:satirlar,
+        baslik:baslik.join(" · "),simdi:new Date(),devir:devir,devirOnce:devirOnce(),satirlar:satirlar,
         toplam:{gelir:gelir,gider:gider,net:gelir-gider},birikim:top.bk?top.birikim:null,harcama:top.gider
       }));
-      HK_XLSX.download(bytes,"HesapKitap_Islemler_"+(ay==="hepsi"?"Tum-aylar":ay)+".xlsx");
+      HK_XLSX.download(bytes,"HesapKitap_Islemler_"+(aralik?[aralik.bas,aralik.bit].filter(Boolean).join("_")||"Tum-tarihler":ay==="hepsi"?"Tum-aylar":ay)+".xlsx");
     }catch(e){
       console.error("[Islemler] excel",e);
       alert("Excel dosyası hazırlanamadı.");
@@ -1343,7 +1374,7 @@ const IslemlerModule = (() => {
 
   function doldurAyFilter(){
     const sel=$("filter-ay"),prev=sel.value;
-    while(sel.options.length>1)sel.remove(1);
+    while(sel.options.length>2)sel.remove(2); /* ilk ikisi: Tum Aylar, Tarih araligi */
     const aySet=new Set(_islemler.map(i=>i.tarih&&i.tarih.length>=7?i.tarih.substring(0,7):null).filter(Boolean));
     [...aySet].sort((a,b)=>b.localeCompare(a)).forEach(key=>{
       const[y,m]=key.split("-");
@@ -1948,7 +1979,13 @@ const IslemlerModule = (() => {
       guncelleKatFiltreChip();
     }
     $("filter-type").addEventListener("change",manuelFiltreDegisti);
-    $("filter-ay").addEventListener("change",manuelFiltreDegisti);
+    $("filter-ay").addEventListener("change",function(){
+      if($("filter-ay").value==="aralik")aralikVarsayilan();
+      manuelFiltreDegisti();
+    });
+    $("aralik-bas").addEventListener("change",manuelFiltreDegisti);
+    $("aralik-bit").addEventListener("change",manuelFiltreDegisti);
+    $("aralik-kapat").addEventListener("click",function(){$("filter-ay").value="hepsi";manuelFiltreDegisti();});
     $("filter-grup").addEventListener("change",manuelFiltreDegisti);
     function ayNavGit(yon){
       var sel=$("filter-ay");
@@ -1956,7 +1993,7 @@ const IslemlerModule = (() => {
       var aylar=[];
       for(var i=0;i<sel.options.length;i++){
         var v=sel.options[i].value;
-        if(v&&v!=="hepsi")aylar.push(v);
+        if(tekAyMi(v))aylar.push(v);
       }
       aylar.sort();
       if(!aylar.length)return;
