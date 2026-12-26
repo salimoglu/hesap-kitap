@@ -1614,17 +1614,77 @@ const IslemlerModule = (() => {
     renderKategoriOzeti();
   }
 
-  function katSilAc(k){_katSilId=k.id;$("kat-sil-text").textContent=k.grup+" - "+k.ad+" silinsin mi?";$("modal-kat-sil").classList.remove("hidden");katAltModalDurumGuncelle();}
+  function katIslemleri(k){return _islemler.filter(i=>islemKategoriEslesir(i,k.grup,k.ad));}
+  function katTekrarSayisi(k){return typeof TekrarModule!=="undefined"?TekrarModule.kategoriSayisi(k.id):0;}
+
+  function katSilAc(k){
+    _katSilId=k.id;
+    const islemler=katIslemleri(k),tekrar=katTekrarSayisi(k);
+    const parca=[];
+    if(islemler.length)parca.push(islemler.length+" işlem");
+    if(tekrar)parca.push(tekrar+" tekrarlayan kayıt");
+    $("kat-sil-text").textContent="“"+k.grup+" - "+k.ad+"” silinsin mi?"+(parca.length?" Bu kategoride "+parca.join(" ve ")+" var.":"");
+    $("kat-sil-tasi").classList.toggle("hidden",!parca.length);
+    /* Hem konan hem cekilen varsa birikim disina tasinamaz: cekilen para gider kategorisinde gelir gorunurdu */
+    const ikiYon=HKKategori.isBirikimGrup(k.grup)&&islemler.some(i=>i.tip!==k.tip);
+    const gruplar={};
+    _kategoriler.filter(x=>x.id!==k.id&&katNormKey(x.grup,x.ad)!==katNormKey(k.grup,k.ad)&&(ikiYon?HKKategori.isBirikimGrup(x.grup):x.tip===k.tip))
+      .sort((a,b)=>a.grup.localeCompare(b.grup,"tr")||a.ad.localeCompare(b.ad,"tr")).forEach(x=>(gruplar[x.grup]=gruplar[x.grup]||[]).push(x));
+    $("kat-sil-hedef").innerHTML='<option value="">Taşıma, eski adıyla kalsın</option>'+Object.entries(gruplar).map(([ad,l])=>
+      '<optgroup label="'+hkEsc(ad)+'">'+l.map(x=>'<option value="'+x.id+'">'+hkEsc(x.ad)+'</option>').join("")+'</optgroup>').join("");
+    $("kat-sil-hedef").value="";
+    $("modal-kat-sil").classList.remove("hidden");
+    katAltModalDurumGuncelle();
+  }
   function katSilKapat(){$("modal-kat-sil").classList.add("hidden");_katSilId=null;katAltModalDurumGuncelle();}
+
+  let _katSilMesgul=false;
   async function katSilOnayla(){
-    if(!_katSilId)return;
+    if(!_katSilId||_katSilMesgul)return;
     const silinen=_kategoriler.find(k=>k.id===_katSilId);
+    if(!silinen){katSilKapat();return;}
+    const hedef=_kategoriler.find(k=>String(k.id)===$("kat-sil-hedef").value);
     const yenile=async()=>{
       _kategoriler=await KategorilerDB.getAll();
-      renderKatListe();doldurGrupSelect(_katTip);doldurGrupFilter();renderHgList("");renderList();renderSummary();renderKategoriOzeti();
+      _islemler=await IslemlerDB.getAll();
+      veriHazirla();
+      renderKatListe();doldurGrupSelect(_katTip);doldurGrupFilter();renderHgList("");renderList();renderKategoriOzeti();
     };
-    if(silinen)hkGeriAlGoster("Kategori silindi",async()=>{await KategorilerDB.geriEkle(silinen);await yenile();});
-    await KategorilerDB.delete(_katSilId);
+    const yeniTam=hedef?katTamEtiket(hedef.grup,hedef.ad):"",tasinan=[];
+    let tekrarGeri=()=>{};
+    const geriAl=async()=>{
+      await KategorilerDB.geriEkle(silinen);
+      for(const x of tasinan){
+        /* Bu arada silinen ya da baska kategoriye alinan isleme dokunulmaz */
+        const simdi=await IslemlerDB.getById(x.id);
+        if(simdi&&simdi.kategori===yeniTam)await IslemlerDB.update(Object.assign({},simdi,{kategori:x.kategori}));
+      }
+      tekrarGeri();
+      await yenile();
+    };
+    _katSilMesgul=true;
+    $("kat-sil-onayla").disabled=true;
+    try{
+      if(hedef){
+        for(const i of katIslemleri(silinen)){
+          await IslemlerDB.update(Object.assign({},i,{kategori:yeniTam}));
+          tasinan.push({id:i.id,kategori:i.kategori});
+        }
+        if(typeof TekrarModule!=="undefined")tekrarGeri=TekrarModule.kategoriTasi(silinen.id,hedef);
+      }
+      await KategorilerDB.delete(silinen.id);
+      hkGeriAlGoster("Kategori silindi"+(tasinan.length?", "+tasinan.length+" işlem taşındı":""),geriAl);
+    }catch(e){
+      console.error("[Islemler] kategori sil",e);
+      alert("Kategori silinemedi. Yeniden deneyin.");
+    }finally{_katSilMesgul=false;$("kat-sil-onayla").disabled=false;}
+    /* Hizli giriste silinen kategori secili kalmasin */
+    if(_seciliKat.value&&HKKategori.normKey(_seciliKat.value)===katNormKey(silinen.grup,silinen.ad)){
+      _seciliKat={value:"",label:"",tip:""};
+      $("hg-kat-trigger").textContent="Kategori...";
+      $("hg-kat-trigger").classList.remove("selected");
+      hgDugmeYaz();
+    }
     katSilKapat();
     await yenile();
   }
@@ -1711,19 +1771,24 @@ const IslemlerModule = (() => {
     finally{_hgMesgul=false;}
   }
 
-  async function hgEkle(tip,aciklama,tutar){
-    const katAd=_seciliKat.label;
-    hgTarihTazele();
-    const _yi={tip,kategori:gorunumKategori(_seciliKat.value),tutar,aciklama,tarih:$("hg-tarih").value};
-    const no=await IslemlerDB.add(_yi);
+  /** Yeni kayit: ekler, listeyi yeniler, geri alma cubugunu gosterir. */
+  async function ekleVeBildir(yeni,katAd,eklendi){
+    const no=await IslemlerDB.add(yeni);
     aramaKapat(); /* yeni kayit aramanin disinda kalip gorunmez olmasin */
-    $("hg-aciklama").value="";$("hg-tutar").value="";
-    hkGeriAlGoster("Eklendi: "+(tip==="gelir"?"+":"-")+para(tutar)+" "+katAd,async function(){
+    if(eklendi)eklendi();
+    hkGeriAlGoster("Eklendi: "+(yeni.tip==="gelir"?"+":"-")+para(yeni.tutar)+" "+katAd,async function(){
       await IslemlerDB.delete(no);
       await yukle({altaKaydir:false});
     });
     await yukle({altaKaydir:true});
     if(!filtreliIslemler().some(i=>i.id===no))hgHata("Kayıt eklendi ama açık filtre yüzünden listede görünmüyor.");
+  }
+
+  async function hgEkle(tip,aciklama,tutar){
+    const katAd=_seciliKat.label;
+    hgTarihTazele();
+    const _yi={tip,kategori:gorunumKategori(_seciliKat.value),tutar,aciklama,tarih:$("hg-tarih").value};
+    await ekleVeBildir(_yi,katAd,function(){$("hg-aciklama").value="";$("hg-tutar").value="";});
     hgOdakTutar();
   }
 
@@ -1741,15 +1806,31 @@ const IslemlerModule = (() => {
   }
   function modalKapat(){$("modal-islem").classList.add("hidden");_duzenleId=null;}
   function tipSec(tip){_aktifTip=tip;$("btn-gider").classList.toggle("active",tip==="gider");$("btn-gelir").classList.toggle("active",tip==="gelir");doldurKategoriSelect(tip);}
-  async function kaydet(){
+  /** Duzenleme penceresindeki degerler; eksikse uyarir ve null doner. */
+  function formOku(){
     const tutar=hkTutarOku($("inp-tutar").value);
     const kategori=gorunumKategori($("sel-kategori").value);
-    const aciklama=$("inp-aciklama").value.trim();
-    const tarih=$("inp-tarih").value;
-    if(!tutar||tutar<=0){alert("Geçerli tutar girin. Örnek: 1.500,50");return;}
-    if(!kategori){alert("Kategori seçin.");return;}
-    if(!tarih){alert("Tarih seçin.");return;}
-    const islem={tip:_aktifTip,kategori,tutar,aciklama,tarih};
+    if(!tutar||tutar<=0){alert("Geçerli tutar girin. Örnek: 1.500,50");return null;}
+    if(!kategori){alert("Kategori seçin.");return null;}
+    return {tip:_aktifTip,kategori,tutar,aciklama:$("inp-aciklama").value.trim(),tarih:$("inp-tarih").value};
+  }
+  /** Penceredeki bilgilerle bugune yeni kayit; acik olan islem degismez. */
+  async function bugunKopyala(){
+    if(_hgMesgul)return;
+    const yeni=formOku();
+    if(!yeni)return;
+    yeni.tarih=bugun();
+    _hgMesgul=true;
+    try{
+      modalKapat();
+      await ekleVeBildir(yeni,iozKatAdKisa(yeni.kategori));
+    }catch(e){console.error("[Islemler] kopyala",e);alert("Kopyalanamadı. Yeniden deneyin.");}
+    finally{_hgMesgul=false;}
+  }
+  async function kaydet(){
+    const islem=formOku();
+    if(!islem)return;
+    if(!islem.tarih){alert("Tarih seçin.");return;}
     var yeniKayit=!_duzenleId;
     if(_duzenleId){
       islem.id=_duzenleId;
@@ -1951,6 +2032,7 @@ const IslemlerModule = (() => {
     $("modal-close").addEventListener("click",modalKapat);
     $("btn-iptal").addEventListener("click",modalKapat);
     $("btn-kaydet").addEventListener("click",kaydet);
+    $("btn-islem-kopyala").addEventListener("click",bugunKopyala);
     $("btn-islem-sil").addEventListener("click",()=>{const id=_duzenleId;modalKapat();silModalAc(id);});
     $("sel-kategori").addEventListener("change",birikimLinkYaz);
     $("islem-birikim-ac").addEventListener("click",()=>{const ad=birikimAdi($("sel-kategori").value);modalKapat();gunlukOzetModalKapat();yillikOzetModalKapat();BirikimModule.ac(ad);});

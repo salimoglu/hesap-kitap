@@ -62,7 +62,9 @@ function depo(l) {
     getAll: async function () { return l.map(function (x) { return Object.assign({}, x); }); },
     add: async function (x) { p.hkIslemlerOnbellekTemizle(); var id = 100 + l.length; l.push(Object.assign({}, x, { id: id, olusturma: simdi })); return id; },
     delete: async function (id) { p.hkIslemlerOnbellekTemizle(); l.splice(l.findIndex(function (y) { return y.id === id; }), 1); },
-    update: async function (x) { var i = l.findIndex(function (y) { return y.id === x.id; }); l[i] = Object.assign({}, l[i], x); }
+    getById: async function (id) { var x = l.find(function (y) { return y.id === id; }); return x && Object.assign({}, x); },
+    geriEkle: async function (x) { p.hkIslemlerOnbellekTemizle(); l.push(Object.assign({}, x)); },
+    update: async function (x) { p.hkIslemlerOnbellekTemizle(); var i = l.findIndex(function (y) { return y.id === x.id; }); l[i] = Object.assign({}, l[i], x); }
   };
 }
 var p = {
@@ -71,6 +73,9 @@ var p = {
   alert: function (m) { uyarilar.push(m); }, confirm: function (m) { sorular.push(m); return onay; }, hkGeriAlGoster: function (m, f) { geriAl = { metin: m, f: f }; }, Option: function (t, v) { this.value = v; }, Date: Tarih
 };
 p.window = p;
+var tekrarTasindi = 0;
+p.TekrarModule = { kategoriSayisi: function (id) { return id === 11 ? 1 : 0; }, kategoriTasi: function () { tekrarTasindi++; return function () { tekrarTasindi--; }; } };
+p.hkEsc = function (s) { return String(s); };
 vm.createContext(p);
 vm.runInContext(fs.readFileSync(path.join(KOK, "js/db.js"), "utf8"), p);
 vm.runInContext(fs.readFileSync(path.join(KOK, "js/hk-islem-excel.js"), "utf8"), p);
@@ -250,6 +255,7 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
     var satir = satirlar.find(function (o) {
       return kat.ad ? o.className === "kat-satir" && o.innerHTML.indexOf(">" + kat.ad + "<") > 0 : o.className === "kat-grup-baslik" && o.innerHTML.indexOf(kat.grup) === 0;
     });
+    if (grup === "SIL") { await satir.querySelector(".sil").tetikle("click"); return; }
     await satir.querySelector(kat.ad ? ".duzenle" : ".kat-grup-duzenle-btn").tetikle("click");
     $("inp-duz-grup").value = grup;
     $("inp-duz-ad").value = ad || "";
@@ -265,6 +271,33 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   assert("yeni ad islemlere gecti", !uyarilar.length && islemler[0].kategori === "MUTFAK - Sebze" && islemler[2].kategori === "MUTFAK - Sebze", islemler[0].kategori);
   await yenidenAdlandir({ grup: "EV" }, "KONUT");
   assert("grup adi degisti", !uyarilar.length && kategoriler[2].grup === "KONUT");
+
+  /* Kategori silerken islemler tasinir, geri alinca eski yerine doner */
+  var sebze = islemler.filter(function (i) { return i.kategori === "MUTFAK - Sebze"; }).length, toplam = islemler.length;
+  await yenidenAdlandir({ ad: "Sebze" }, "SIL");
+  assert("silmeden once sayi", sebze === 2 && $("kat-sil-text").textContent.indexOf("2 işlem ve 1 tekrarlayan kayıt var") > 0, $("kat-sil-text").textContent);
+  assert("hedefler", $("kat-sil-hedef").innerHTML.indexOf('value="12"') > 0 && $("kat-sil-hedef").innerHTML.indexOf('value="11"') < 0);
+  $("kat-sil-hedef").value = "14";
+  await Promise.all([$("kat-sil-onayla").tetikle("click"), $("kat-sil-onayla").tetikle("click")]);
+  function say(k) { return islemler.filter(function (i) { return i.kategori === k; }).length; }
+  assert("tasindi", say("AİLE - Çocuk") === 2 && say("MUTFAK - Sebze") === 0 && islemler.length === toplam && !kategoriler.some(function (k) { return k.id === 11; }) && tekrarTasindi === 1, tekrarTasindi);
+  islemler.find(function (i) { return i.id === 1; }).kategori = "MUTFAK - Market";
+  await geriAl.f();
+  assert("geri alindi, sonradan degisene dokunulmadi", say("MUTFAK - Sebze") === 1 && kategoriler.some(function (k) { return k.id === 11; }) && tekrarTasindi === 0);
+  await yenidenAdlandir({ ad: "Sebze" }, "SIL");
+  await $("kat-sil-onayla").tetikle("click");
+  assert("tasimadan silindi", say("MUTFAK - Sebze") === 1 && islemler.length === toplam);
+
+  /* Bugune kopyala */
+  await p.M.yukle({ zorla: true });
+  await p.M.duzenle(3);
+  $("sel-kategori").value = "MUTFAK - Market";
+  $("inp-tutar").value = "1.250,75";
+  await Promise.all([$("btn-islem-kopyala").tetikle("click"), $("btn-islem-kopyala").tetikle("click")]);
+  var kopya = islemler[islemler.length - 1];
+  assert("kopya bugune", islemler.length === toplam + 1 && kopya.tarih === "2026-12-26" && kopya.tutar === 1250.75 && kopya.tip === "gider" && islemler.find(function (i) { return i.id === 3; }).tutar === 300, JSON.stringify(kopya));
+  await geriAl.f();
+  assert("kopya geri alindi", islemler.length === toplam);
 
   if (!process.exitCode) console.log("islemler ekrani tamam");
 })().catch(function (e) { console.error("FAIL", e); process.exitCode = 1; });
