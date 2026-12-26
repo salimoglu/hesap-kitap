@@ -91,7 +91,7 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   assert("kategoriye suzuldu", satirSayisi() === 1, satirSayisi());
   $("ioz-geri").onclick();
   assert("filtre etiketi kalkti", $("filtre-kat-chip").classList.contains("hidden"));
-  assert("liste yenilendi", satirSayisi() === 2, satirSayisi());
+  assert("liste yeni aya gecti", satirSayisi() === 1 && liste().indexOf("Kasım 2026") > 0, satirSayisi());
 
   /* Bos liste sebebini soyler */
   $("filter-ay").value = "hepsi";
@@ -174,6 +174,40 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   assert("filtre disinda kaldi", $("hg-hata").textContent.indexOf("listede görünmüyor") > 0, $("hg-hata").textContent);
   await geriAl.f();
   $("filter-type").value = "hepsi";
+
+  /* Ay secimi: liste ve ozet birlikte gider, devir eklenir */
+  simdi = new Date(2026, 11, 26, 12, 0).getTime();
+  islemler.push({ id: 50, tip: "gelir", kategori: "MUTFAK - Market", tutar: 1000, tarih: "2026-11-20" }, { id: 51, tip: "gider", kategori: "EV - Market", tutar: 40, tarih: "2026-11-30" });
+  await p.M.yukle({ zorla: true });
+  assert("butun aylarda devir yok", liste().indexOf("devir") < 0 && $("total-net-ad").textContent === "Net Bakiye");
+  $("filter-ay").value = "2026-11";
+  await $("filter-ay").tetikle("change");
+  assert("ozet listeyle gitti", $("ioz-panel-head").innerHTML.indexOf("Kasım 2026") > 0);
+  assert("ilk ayda devir yok", liste().indexOf("devir") < 0 && liste().indexOf("TOPLAM:") > 0);
+  $("ioz-ileri").onclick();
+  assert("liste ozetle gitti", $("filter-ay").value === "2026-12" && satirSayisi() === 2, $("filter-ay").value);
+  /* Kasim: 1000 - 100 - 40 = 860; Aralik: -250 - 300 */
+  assert("devir", liste().indexOf("Önceki aydan devir</span><b>860,00") > 0 && liste().indexOf('islem-bakiye-col">610,00') > 0 && liste().indexOf('gt-val">310,00') > 0);
+  assert("tek ayda net", $("total-net-ad").textContent === "Net" && $("total-net").textContent === "-550,00", $("total-net").textContent);
+  /* Kasimin ilk 26 gunu: 30 Kasim sayilmaz */
+  var ozet = $("islem-kat-ozet-scroll").innerHTML;
+  assert("gecen aya gore", ozet.indexOf("ilk 26 gün") > 0 && ozet.indexOf("▲ +450,00 (%450)") > 0 && ozet.indexOf("▼ -1.000,00 (%100)") > 0, ozet);
+  $("filter-type").value = "gider";
+  await $("filter-type").tetikle("change");
+  assert("baska filtrede devir yok", liste().indexOf("devir") < 0);
+  $("filter-type").value = $("filter-ay").value = "hepsi";
+  await $("filter-ay").tetikle("change");
+  $("ioz-geri").onclick();
+  assert("tum aylar bozulmadi", $("filter-ay").value === "hepsi" && satirSayisi() === 5);
+
+  /* Yillik grafik */
+  $("ioz-yil-ozet-btn").onclick();
+  var yil = $("ioz-yil-ozet-icerik").innerHTML;
+  assert("12 ay", (yil.match(/class="ioz-yil-ay/g) || []).length === 12 && yil.indexOf("<b>Aralık</b>") > 0 && yil.indexOf('eksen">1.000<') > 0, yil.slice(0, 900));
+  await $("ioz-yil-ozet-icerik").tetikle("click", { target: { closest: function (s) { return s === ".ioz-yil-git" ? { dataset: { ay: "2026-11" } } : null; } } });
+  assert("aya gidildi", $("filter-ay").value === "2026-11" && $("modal-yillik-ozet").classList.contains("hidden") && satirSayisi() === 3);
+  $("filter-ay").value = "hepsi";
+  await $("filter-ay").tetikle("change");
 
   /* Kategori adi */
   async function yenidenAdlandir(kat, grup, ad) {

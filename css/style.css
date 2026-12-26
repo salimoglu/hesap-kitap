@@ -3486,9 +3486,6 @@ body.hk-kat-alt-modal-acik #modal-kategori {
 .ay-nav-btn.disabled { opacity:0.28; cursor:default; color:var(--text-muted); }
 .ay-nav-select { flex:1; min-width:0; text-align:center; text-align-last:center; font-weight:700; }
 
-.islem-devir { display:flex; justify-content:space-between; align-items:center; padding:6px 14px; background:var(--bg-card); border-bottom:1px dashed var(--border); font-size:12px; color:var(--text-muted); }
-.islem-devir .dv-lbl { font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--text-muted); }
-.islem-devir .dv-val { font-family:var(--font-brand); font-size:15px; font-weight:600; }
 
 @media (max-width: 600px) {
   .ay-nav { flex:1 1 100%; order:5; }
@@ -7151,3 +7148,40 @@ button.bk-bes { cursor: pointer; }
 .cg-ad:hover b { color: var(--gold); }
 .cg-dip { text-align: center; }
 #cg-liste > section:only-of-type { grid-column: 1 / -1; }
+
+/* —— Islemler: devir, gecen aya gore, yillik grafik —— */
+:is(#modal-gunluk-ozet, #modal-yillik-ozet) { --islem-px: 10px; }
+.islem-devir { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; font-size: 12px; font-weight: 700; color: var(--text-secondary); background: var(--bg-card); border-bottom: 1px solid var(--border); }
+.islem-devir b, .ioz-kiyas-satir b, .ioz-kiyas-once { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ioz-kiyas-satir { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 12px; font-weight: 700; color: var(--text-primary); }
+.ioz-kiyas-satir + .ioz-kiyas-satir { margin-top: 6px; }
+.ioz-kiyas-once { font-weight: 600; color: var(--text-muted); }
+.ioz-kiyas-satir b { margin-left: auto; }
+.ioz-kiyas-satir .gelir { color: var(--green); }
+.ioz-kiyas-satir .gider { color: var(--red); }
+.ioz-yil-lejant { display: inline-flex; align-items: center; gap: 5px; letter-spacing: 0; text-transform: none; color: var(--text-secondary); }
+.ioz-yil-lejant i { width: 9px; height: 9px; border-radius: 2px; }
+.ioz-yil-grafik i.gelir { background: var(--green); }
+.ioz-yil-grafik i.gider { background: var(--red); }
+.ioz-yil-eksen { display: block; font-size: 10px; line-height: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ioz-yil-sutunlar { display: flex; }
+.ioz-yil-ay { flex: 1 1 0; min-width: 0; padding: 0; border: none; background: none; color: var(--text-muted); font-family: var(--font-body); cursor: pointer; }
+.ioz-yil-ay.active { background: var(--bg-elevated); color: var(--text-primary); }
+.ioz-yil-ay:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.ioz-yil-ust, .ioz-yil-alt { display: flex; justify-content: center; height: 72px; }
+.ioz-yil-ust { align-items: flex-end; border-top: 1px solid var(--border); border-bottom: 1px solid var(--text-muted); }
+.ioz-yil-alt { align-items: flex-start; border-bottom: 1px solid var(--border); }
+.ioz-yil-ust i, .ioz-yil-alt i { width: 60%; max-width: 20px; }
+.ioz-yil-ust i { border-radius: 4px 4px 0 0; }
+.ioz-yil-alt i { border-radius: 0 0 4px 4px; }
+.ioz-yil-ad { display: block; padding: 4px 0; font-size: 10px; font-weight: 700; }
+.ioz-yil-alan { position: relative; }
+.ioz-yil-eksen-alt { position: absolute; left: 0; bottom: 24px; padding-right: 4px; pointer-events: none; }
+.ioz-yil-detay { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ioz-yil-detay b { color: var(--text-primary); }
+.ioz-yil-git { min-height: 36px; margin-left: auto; padding: 0 6px; border: none; background: none; color: var(--gold); font-family: var(--font-body); font-size: 12px; font-weight: 800; cursor: pointer; }
+.ioz-yil-tablo { margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+.ioz-yil-tablo summary { padding: 6px 0; font-weight: 700; cursor: pointer; }
+.ioz-yil-tablo table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ioz-yil-tablo th, .ioz-yil-tablo td { padding: 4px 2px; text-align: right; border-top: 1px solid var(--border); }
+.ioz-yil-tablo th:first-child, .ioz-yil-tablo td:first-child { text-align: left; }
