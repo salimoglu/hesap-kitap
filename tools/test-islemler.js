@@ -34,7 +34,7 @@ function oge(id) {
   return o;
 }
 
-var ogeler = {}, belge = oge("document"), uyarilar = [], simdi = new Date(2026, 11, 26, 23, 50).getTime();
+var ogeler = {}, belge = oge("document"), uyarilar = [], sorular = [], onay = false, geriAl = null, simdi = new Date(2026, 11, 26, 23, 50).getTime();
 function $(id) { return ogeler[id] || (ogeler[id] = oge(id)); }
 belge.getElementById = $;
 belge.createElement = function () { return oge(""); };
@@ -55,17 +55,19 @@ var kategoriler = [
   { id: 11, tip: "gider", grup: "MUTFAK", ad: "Manav" }, { id: 12, tip: "gider", grup: "MUTFAK", ad: "Market" },
   { id: 13, tip: "gider", grup: "EV", ad: "Market" }
 ];
+/* Gercek depo gibi: yazinca onbellegi bosaltir */
 function depo(l) {
   return {
     getAll: async function () { return l.map(function (x) { return Object.assign({}, x); }); },
-    add: async function (x) { l.push(Object.assign({ id: 100 + l.length }, x)); },
+    add: async function (x) { p.hkIslemlerOnbellekTemizle(); var id = 100 + l.length; l.push(Object.assign({}, x, { id: id, olusturma: simdi })); return id; },
+    delete: async function (id) { p.hkIslemlerOnbellekTemizle(); l.splice(l.findIndex(function (y) { return y.id === id; }), 1); },
     update: async function (x) { var i = l.findIndex(function (y) { return y.id === x.id; }); l[i] = Object.assign({}, l[i], x); }
   };
 }
 var p = {
   console: console, setTimeout: function (f) { f(); }, clearTimeout: function () {}, requestAnimationFrame: function (f) { f(); },
   document: belge, localStorage: { getItem: function () { return null; }, setItem: function () {} },
-  alert: function (m) { uyarilar.push(m); }, Option: function (t, v) { this.value = v; }, Date: Tarih
+  alert: function (m) { uyarilar.push(m); }, confirm: function (m) { sorular.push(m); return onay; }, hkGeriAlGoster: function (m, f) { geriAl = { metin: m, f: f }; }, Option: function (t, v) { this.value = v; }, Date: Tarih
 };
 p.window = p;
 vm.createContext(p);
@@ -125,6 +127,53 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   simdi += 864e5;
   await belge.tetikle("visibilitychange");
   assert("elle secilen tarih kaldi", t.value === "2026-12-20", t.value);
+
+  /* Tutar yazimi */
+  [["1.500,50", 1500.5], ["1500,5", 1500.5], ["1500.5", 1500.5], ["1.500", 1500], ["12.345.678", 12345678], ["1,5", 1.5], ["1.5", 1.5], ["0.500", 0.5],
+    ["1,234.50", 1234.5], [" 250 ₺", 250], ["", 0], ["abc", 0], ["-5", 0], ["1,2,3", 0], [".", 0], [75, 75]].forEach(function (c) {
+    assert("tutar " + c[0], p.hkTutarOku(c[0]) === c[1], p.hkTutarOku(c[0]));
+  });
+
+  /* Kategori secimi: arama Turkce harfe bakmaz, son kullanilanlar ustte */
+  function kategoriListesi(arama) {
+    var l = [];
+    $("hg-kat-sec-list").appendChild = function (o) { l.push(o); };
+    $("hg-kat-sec-ara").value = arama;
+    return $("hg-kat-sec-ara").tetikle("input").then(function () { return l; });
+  }
+  kategoriler.push({ id: 14, tip: "gider", grup: "AİLE", ad: "Çocuk" });
+  await p.M.yukle({ zorla: true });
+  var kl = await kategoriListesi("cocuk");
+  assert("cocuk bulundu", kl.length === 2 && kl[1].innerHTML.indexOf("Çocuk") > 0, kl.length);
+  kl = await kategoriListesi("");
+  assert("son kullanilanlar", kl[0].textContent === "Son kullanılanlar" && kl.slice(1, 3).every(function (o) { return /MUTFAK<\/small>/.test(o.innerHTML); }), kl[0].textContent);
+
+  /* Hizli giris */
+  var once = islemler.length;
+  $("hg-tutar").value = "abc";
+  await $("hg-btn-gider").tetikle("click");
+  assert("anlasilmayan tutar", islemler.length === once && $("hg-hata").textContent.indexOf("1.500,50") > 0);
+  await (await kategoriListesi("cocuk"))[1].tetikle("click", { stopPropagation: function () {} });
+  $("hg-tutar").value = "1.500,50";
+  await $("hg-btn-gelir").tetikle("click");
+  assert("ters yon soruldu, vazgecildi", sorular.length === 1 && islemler.length === once && $("hg-tutar").value === "1.500,50");
+  onay = true;
+  await $("hg-btn-gelir").tetikle("click");
+  assert("ters yon onaylandi", islemler.length === once + 1 && islemler[once].tip === "gelir" && islemler[once].tutar === 1500.5);
+  await geriAl.f();
+  assert("geri alindi", islemler.length === once);
+  sorular = [];
+  $("hg-tutar").value = "20";
+  await Promise.all([$("hg-btn-gider").tetikle("click"), $("hg-btn-gider").tetikle("click")]);
+  assert("cift dokunma tek kayit", islemler.length === once + 1 && !sorular.length, islemler.length);
+  assert("filtre yokken uyari yok", $("hg-hata").textContent === "");
+  await geriAl.f();
+  $("filter-type").value = "gelir";
+  $("hg-tutar").value = "30";
+  await $("hg-btn-gider").tetikle("click");
+  assert("filtre disinda kaldi", $("hg-hata").textContent.indexOf("listede görünmüyor") > 0, $("hg-hata").textContent);
+  await geriAl.f();
+  $("filter-type").value = "hepsi";
 
   /* Kategori adi */
   async function yenidenAdlandir(kat, grup, ad) {

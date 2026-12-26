@@ -6757,6 +6757,15 @@ html.theme-light .bk-modal-overlay { background: rgba(80, 60, 30, 0.45); }
   background: var(--bg-card); color: var(--text-primary); font-size: 14px; font-weight: 700;
   white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
+.hk-gerial span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hk-gerial button { flex-shrink: 0; }
+/* Hizli giris uyarisi: formun hemen ustunde */
+.hg-hata {
+  position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; padding: 8px 12px;
+  background: var(--bg-elevated); border-top: 1px solid var(--red); color: var(--text-primary); font-size: 13px; font-weight: 700;
+}
+.hg-kat-sec-ara-kutu { display: flex; flex-shrink: 0; padding: 8px 12px; background: var(--bg-card); border-bottom: 1px solid var(--border); }
+.hg-kat-son-grup { margin-left: 4px; font-size: 10px; font-weight: 600; color: var(--text-muted); }
 .hk-gerial button {
   min-height: 40px; padding: 0 12px; border: none; background: none; color: var(--gold);
   font-family: var(--font-body); font-size: 14px; font-weight: 800; cursor: pointer;
