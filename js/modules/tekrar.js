@@ -123,12 +123,12 @@ var TekrarModule = (function () {
         return '<div class="tk-satir" data-id="' + hkEsc(b.t.id) + '" data-ay="' + b.ay + '">' +
           '<div class="tk-bilgi"><b>' + hkEsc(b.t.aciklama || kategoriAdi(b.t)) + "</b><span>" +
           (b.t.aciklama ? hkEsc(kategoriAdi(b.t)) + " · " : "") + tarihYaz(b.tarih) + "</span></div>" +
-          '<input type="number" class="tk-tutar ' + (b.t.tip === "gelir" ? "gelir" : "gider") + '" value="' + b.t.tutar + '" min="0" step="0.01" inputmode="decimal" aria-label="Tutar" />' +
+          '<input type="text" class="tk-tutar ' + (b.t.tip === "gelir" ? "gelir" : "gider") + '" value="' + para(b.t.tutar) + '" inputmode="decimal" autocomplete="off" aria-label="Tutar" />' +
           '<button type="button" class="tk-ekle">Ekle</button><button type="button" class="tk-atla">Atla</button></div>';
       }).join("");
   }
   function satirIsi(s) {
-    var inp = s.querySelector(".tk-tutar"), tutar = Math.round((parseFloat(inp.value) || 0) * 100) / 100;
+    var inp = s.querySelector(".tk-tutar"), tutar = hkTutarOku(inp.value);
     return { t: bul(s.dataset.id), ay: s.dataset.ay, tutar: tutar, inp: inp };
   }
   function ekleSatirlar(satirlar) {
@@ -170,7 +170,7 @@ var TekrarModule = (function () {
   function form(t) {
     _duzenlenen = t ? t.id : null;
     tipSec(t ? t.tip : "gider", t ? t.katId : null);
-    $("tk-tutar").value = t ? t.tutar : "";
+    $("tk-tutar").value = t ? para(t.tutar) : "";
     $("tk-aciklama").value = t ? t.aciklama || "" : "";
     $("tk-tarih").value = t ? gunTarihi(t.baslangic, t.gun) : hkBugun();
     $("tk-form-baslik").textContent = t ? "Düzenle" : "Yeni ekle";
@@ -188,7 +188,7 @@ var TekrarModule = (function () {
 
   function formKaydet() {
     var k = _kat.find(function (x) { return String(x.id) === $("tk-kat").value; });
-    var tutar = Math.round((parseFloat($("tk-tutar").value) || 0) * 100) / 100, tarih = $("tk-tarih").value;
+    var tutar = hkTutarOku($("tk-tutar").value), tarih = $("tk-tarih").value;
     var eski = _duzenlenen ? bul(_duzenlenen) : null;
     function hata(m, id) { $("tk-hata").textContent = m; $(id).focus(); }
     if (!k) return hata("Kategori seçin.", "tk-kat");

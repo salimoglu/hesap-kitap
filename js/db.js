@@ -158,6 +158,15 @@ function hkFoldTr(s) {
     .replace(/û/g, "u");
 }
 
+/** 1.500,50 / 1500.5 / 1.500 — Turkce tutar yazimi. Anlasilmazsa 0. */
+function hkTutarOku(v) {
+  var s = String(v === null || v === undefined ? "" : v).replace(/[\s₺]/g, "");
+  if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (s.indexOf(",") >= 0) s = s.replace(/,/g, "");
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  return /^\d*\.?\d*$/.test(s) ? Math.round((Number(s) || 0) * 100) / 100 : 0;
+}
+
 function hkNormGrupKaydet(g) {
   return hkNormSpaces(g).toLocaleUpperCase("tr");
 }
