@@ -57,6 +57,7 @@ var HK_TANITIM = (function () {
         "Buyume grafigi birikimin ay ay bakiyesini cizer. Ustune dokunarak ayin tutarini gorun, menuden tek birikim secin.",
         "Donem ozeti her ayin ve yilin birikimini, gelire oranini ve kalemlerini gosterir.",
         "Donustur ile birikimi baska bir birikime aktarin. Elinize gecen tutar kayittakinden fazlaysa fark deger artisi sayilir. Yanlis yazdiginizi Duzenle ile duzeltin.",
+        "Excel dugmesi birikim ozetini, butun kayitlari ve aylari tek dosyada indirir.",
         "BES hatirlatmasina kimin adina ayda ne kadar odediginizi yazin. Birikim toplamina eklenmez.",
       ],
     },

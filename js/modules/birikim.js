@@ -891,6 +891,49 @@ var BirikimModule = (function() {
     });
   }
 
+  /* —— Excel —— */
+  function excelVeri(){
+    var kalemler=tumKalemler(),ozet=[],kayitlar=[],top={net:0,guncel:0,kazanc:0,herAy:0},sonAy=buAy();
+    Object.keys(kalemler).forEach(function(ad){
+      var l=kalemler[ad],o=kalemOzet(ad,l),a=amacBul(ad),d=duzenliler(ad),bakiye=0;
+      if(!l.length&&!a&&!d.length) return;
+      var herAy=duzenliToplam(d);
+      ozet.push({ad:ad,net:o.bakiye,guncel:o.guncel,degerTarih:o.deger?o.deger.tarih:null,kazanc:o.deger?o.kazanc:null,oran:o.deger&&o.yatirilan>0?o.kazanc/o.yatirilan:null,
+        hedef:a?a.tutar:null,kalan:a?amacDurum(a,o.guncel).kalan:null,hedefTarih:a&&a.tarih||null,herAy:herAy||null,kayit:l.length});
+      top.net=kurus(top.net+o.bakiye);top.guncel=kurus(top.guncel+o.guncel);top.kazanc=kurus(top.kazanc+o.kazanc);top.herAy=kurus(top.herAy+herAy);
+      /* Eskiden yeniye; aynı günün kayıtları kendi sırasında kalır */
+      l.slice().sort(tarihSirasi).forEach(function(i){
+        var ay=tarihtenAy(i.tarih);
+        if(ay&&ay>sonAy) sonAy=ay;
+        bakiye=kurus(bakiye+i.tutar);
+        kayitlar.push({tarih:i.tarih||"",ad:ad,aciklama:i.aciklama||(i.tutar<0?"Çekildi":"Yatırıldı"),tutar:kurus(i.tutar),bakiye:bakiye,
+          kaynak:i.kaynak==="islem"?"İşlemler":i.kaynak==="manuel"?"Yalnız birikimde":i.yon==="deger"?"Değer artışı":"Dönüşüm"});
+      });
+    });
+    ozet.sort(function(a,b){return b.guncel-a.guncel||a.ad.localeCompare(b.ad,"tr");});
+    kayitlar.sort(tarihSirasi);
+    var donem={};
+    donemler(kalemler,tarihtenAy).forEach(function(d){donem[d.key]=d;});
+    return {simdi:new Date(),ozet:ozet,toplam:top,kayitlar:kayitlar,
+      aylar:buyume(Object.keys(kalemler).map(function(ad){return kalemler[ad];}),sonAy).noktalar.slice(1).map(function(n){
+        var d=donem[n.ay]||{toplam:0,disi:0,gelir:ayGeliri(n.ay),yatan:0};
+        return {ay:n.ay,biriken:d.toplam,disi:d.disi||null,gelir:d.gelir||null,oran:d.gelir>0&&d.yatan>0?d.yatan/d.gelir:null,bakiye:n.bakiye};
+      })};
+  }
+  function tarihSirasi(a,b){return String(a.tarih||"").localeCompare(String(b.tarih||""));}
+  /** Birikimi olmayan ayın geliri */
+  function ayGeliri(ay){
+    return kurus(_islemler.reduce(function(t,i){return i.tip==="gelir"&&tarihtenAy(i.tarih)===ay&&!islemBirikimKalem(i)?t+(parseFloat(i.tutar)||0):t;},0));
+  }
+  async function excelIndir(){
+    try{
+      HK_XLSX.download(await HK_XLSX.build(HK_ISLEM_EXCEL.birikim(excelVeri())),"HesapKitap_Birikimler_"+bugun()+".xlsx");
+    }catch(e){
+      console.error("[Birikim] excel",e);
+      alert("Excel dosyası hazırlanamadı.");
+    }
+  }
+
   /** BES hatırlatması — birikim toplamına eklenmez. */
   function besKutusuHtml(){
     var toplam=0;
@@ -982,6 +1025,7 @@ var BirikimModule = (function() {
     if(ilk) h+='<div class="bk-ozet-l">İlk kayıt '+esc(tarihGunEtiket(ilk))+'</div>';
     h+='</div><div class="bk-ozet-btn"><button type="button" class="btn-primary" data-is="koy" data-kalem="">+ Ekle</button>';
     if(artiToplam>0) h+='<button type="button" class="btn-secondary" id="bk-donustur-ac">Dönüştür</button>';
+    if(adlar.some(function(ad){return kalemler[ad].length;})) h+='<button type="button" class="btn-secondary" data-is="excel" title="Birikimleri Excel dosyası olarak indir">↓ Excel</button>';
     h+='</div></div>';
     if(artiToplam>0){
       h+='<div class="bk-dagilim" aria-hidden="true">'+dolu.filter(function(ad){return renk[ad];}).map(function(ad){
@@ -1165,6 +1209,7 @@ var BirikimModule = (function() {
     }
     else if(is==="bes") besModalAc(_besKayitlar.find(function(k){return k.id===b.dataset.id;})||null);
     else if(is==="donem"){_donemTur=b.dataset.tur;_donemTumu=false;render();}
+    else if(is==="excel") excelIndir();
     else if(is==="grafik-sure"){_grafikTumu=!!b.dataset.tumu;render();}
     else if(is==="donem-tumu"){_donemTumu=true;render();}
     else if(is==="kayit-tumu"){_tumKayit[kalem]=true;render();}
