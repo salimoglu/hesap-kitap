@@ -7219,3 +7219,32 @@ button.bk-bes { cursor: pointer; }
 /* —— Birikim: hedef —— */
 .bk-amac-cubuk { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
 .bk-amac-cubuk i { display: block; height: 100%; border-radius: 3px; background: var(--green); }
+
+/* —— Birikim: büyüme grafiği —— */
+.bk-graf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 12px 10px; }
+.bk-graf .bk-not { padding: 0; margin: 0; }
+.bk-graf-ozet { margin: 0; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.bk-graf-ozet b { font-size: 16px; color: var(--text-primary); }
+.bk-graf-alan { position: relative; height: 170px; margin: 8px 0 0; border-radius: 4px; cursor: crosshair; touch-action: pan-y; }
+.bk-graf-alan:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+.bk-graf-cizgi { position: absolute; left: 52px; right: 0; border-top: 1px solid var(--border); }
+.bk-graf-cizgi.sifir { border-color: var(--border-light); }
+.bk-graf-cizgi span { position: absolute; right: calc(100% + 6px); top: 0; transform: translateY(-50%); font-style: normal; font-size: 11px; white-space: nowrap; color: var(--text-secondary); }
+.bk-graf-ic { position: absolute; top: 0; bottom: 0; left: 52px; right: 6px; }
+.bk-graf-ic svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bk-graf-ic .dolgu { fill: var(--gold); opacity: .12; }
+.bk-graf-ic .hat { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.bk-graf-dikey { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--text-secondary); }
+.bk-graf-nokta { position: absolute; width: 8px; height: 8px; margin: -6px 0 0 -6px; border: 2px solid var(--bg-card); border-radius: 50%; background: var(--gold); box-sizing: content-box; }
+.bk-graf-ipucu { position: absolute; padding: 6px 10px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--bg-elevated); font-size: 12px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.bk-graf-ipucu b, .bk-graf-ipucu span { display: block; }
+.bk-graf-ipucu b { color: var(--text-primary); }
+.bk-graf-ipucu span { color: var(--text-secondary); }
+.bk-graf-dikey.hidden, .bk-graf-ipucu.hidden { display: none; }
+.bk-graf-aylar { position: relative; display: flex; justify-content: space-between; margin: 0 6px 0 52px; font-size: 11px; color: var(--text-secondary); }
+.bk-graf-aylar .orta { position: absolute; transform: translateX(-50%); }
+.bk-graf-tablo summary { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 12px; font-weight: 700; color: var(--gold); cursor: pointer; }
+.bk-graf-tablo table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bk-graf-tablo th { color: var(--text-secondary); font-weight: 700; }
+.bk-graf-tablo th, .bk-graf-tablo td { padding: 6px 0; text-align: right; border-top: 1px solid var(--border); }
+.bk-graf-tablo th:first-child, .bk-graf-tablo td:first-child { text-align: left; }

@@ -25,6 +25,7 @@ var BirikimModule = (function() {
   /* Ekranda açık duranlar; yeniden çizimde korunur */
   var _acik = {}, _tumKayit = {}, _acikDonem = {}, _boslarAcik = false, _odak = null;
   var _donemTur = "ay", _donemTumu = false;
+  var _grafikKalem = "", _grafikTumu = false, _grafikTablo = false, _grafik = null; /* çizilen noktalar */
   var _aktifBesId = null;
   var _modalKoruma = 0;
 
@@ -774,6 +775,122 @@ var BirikimModule = (function() {
     return h+'</section>';
   }
 
+  /* —— Büyüme grafiği —— */
+  /** Ay sonlarındaki bakiye, eskiden yeniye; ilk kayıttan önceki ay sıfırla başlar. İleri tarihli kayıtlar ayrılır. */
+  function buyume(listeler,sonAy){
+    var m={},ilk=sonAy,ileri=0,tarihsiz=0;
+    listeler.forEach(function(l){l.forEach(function(i){
+      var ay=tarihtenAy(i.tarih);
+      if(!ay) tarihsiz+=i.tutar;
+      else if(ay>sonAy) ileri+=i.tutar;
+      else{m[ay]=(m[ay]||0)+i.tutar;if(ay<ilk) ilk=ay;}
+    });});
+    var y=Number(ilk.slice(0,4)),a=Number(ilk.slice(5))-1,b=kurus(tarihsiz),n=[];
+    if(!a){a=12;y--;}
+    for(var ay="";ay<sonAy;){
+      ay=y+"-"+String(a).padStart(2,"0");
+      var f=kurus(m[ay]);
+      b=kurus(b+f);
+      n.push({ay:ay,bakiye:b,fark:f});
+      if(++a>12){a=1;y++;}
+    }
+    return {noktalar:n,ileri:kurus(ileri)};
+  }
+  function kisaPara(n){
+    var b=Math.abs(n),k=b>=1e6?[1e6," mn"]:b>=1e3?[1e3," bin"]:[1,""];
+    return (n/k[0]).toLocaleString("tr-TR",{maximumFractionDigits:2})+k[1];
+  }
+  /** Sıfırı içeren yuvarlak eksen değerleri */
+  function eksen(enAz,enCok){
+    var ham=(enCok-enAz)/3||1,us=Math.pow(10,Math.floor(Math.log(ham)/Math.LN10+1e-9));
+    var adim=us*[1,2,2.5,5,10].filter(function(k){return us*k>=ham-1e-9;})[0],l=[];
+    for(var i=Math.floor(enAz/adim+1e-9);;i++){l.push(i*adim);if(i*adim>=enCok-1e-9) break;}
+    return l;
+  }
+  function ayKisa(ym){return AY_ADLARI[Number(ym.slice(5))-1].slice(0,3)+" "+ym.slice(0,4);}
+  function grafikKutusuHtml(kalemler,adlar){
+    _grafik=null;
+    adlar=adlar.filter(function(ad){return kalemler[ad].length;}).sort(function(a,b){return a.localeCompare(b,"tr");});
+    if(!adlar.length) return "";
+    if(!adlar.some(function(ad){return kalemAnahtar(ad)===_grafikKalem;})) _grafikKalem="";
+    var secili=adlar.filter(function(ad){return kalemAnahtar(ad)===_grafikKalem;});
+    var v=buyume((secili.length?secili:adlar).map(function(ad){return kalemler[ad];}),buAy()),hepsi=v.noktalar;
+    /* 13 nokta: geçen yılın bu ayından bugüne */
+    var uzun=hepsi.length>13,n=uzun&&!_grafikTumu?hepsi.slice(-13):hepsi,ilk=n[0],son=n[n.length-1],degisim=kurus(son.bakiye-ilk.bakiye);
+    var enAz=0,enCok=0;
+    n.forEach(function(p){enAz=Math.min(enAz,p.bakiye);enCok=Math.max(enCok,p.bakiye);});
+    var cizgi=eksen(enAz,enCok),alt=cizgi[0],ust=cizgi[cizgi.length-1];
+    function yer(d){return Math.round((ust-d)/(ust-alt)*1e4)/100;}
+    _grafik=n.map(function(p,i){return {ay:p.ay,bakiye:p.bakiye,fark:p.fark,x:Math.round(i/(n.length-1)*1e4)/100,y:yer(p.bakiye)};});
+    var yol=_grafik.map(function(p){return p.x+","+p.y;}).join(" L"),sonP=_grafik[_grafik.length-1];
+
+    var h='<section class="bk-kutu"><div class="bk-kutu-bas"><h3>Büyüme</h3>';
+    if(uzun){
+      h+='<div class="bk-sec" role="group" aria-label="Grafik süresi">';
+      [["","Son 1 yıl"],["1","Tümü"]].forEach(function(t){
+        h+='<button type="button" data-is="grafik-sure" data-tumu="'+t[0]+'" aria-pressed="'+(_grafikTumu===!!t[0])+'">'+t[1]+'</button>';
+      });
+      h+='</div>';
+    }
+    h+='</div><div class="bk-graf">';
+    if(adlar.length>1){
+      h+='<select id="bk-graf-kalem" class="field-select" aria-label="Grafikteki birikim"><option value="">Bütün birikimler</option>';
+      adlar.forEach(function(ad){var k=kalemAnahtar(ad);h+='<option value="'+esc(k)+'"'+(k===_grafikKalem?" selected":"")+'>'+esc(ad)+'</option>';});
+      h+='</select>';
+    }
+    h+='<p class="bk-graf-ozet"><b>'+para(son.bakiye)+' TL</b> · '+(uzun&&!_grafikTumu?"son 1 yılda ":"baştan beri ")+(Math.abs(degisim)<0.01?"değişmedi":isaretli(degisim))+'</p>';
+    h+='<div class="bk-graf-alan" id="bk-graf-alan" tabindex="0" role="img" aria-label="Aylık bakiye grafiği. '+esc(ayEtiket(ilk.ay))+' '+para(ilk.bakiye)+' TL, '+esc(ayEtiket(son.ay))+' '+para(son.bakiye)+' TL. Ok tuşlarıyla aylar gezilir.">';
+    cizgi.forEach(function(d){h+='<i class="bk-graf-cizgi'+(d===0?" sifir":"")+'" style="top:'+yer(d)+'%"><span>'+kisaPara(d)+'</span></i>';});
+    h+='<div class="bk-graf-ic"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="dolgu" d="M0,'+yer(0)+' L'+yol+' L100,'+yer(0)+' Z"/><path class="hat" d="M'+yol+'"/></svg>';
+    h+='<i class="bk-graf-dikey hidden" id="bk-graf-dikey"></i><i class="bk-graf-nokta" id="bk-graf-nokta" style="left:'+sonP.x+'%;top:'+sonP.y+'%"></i>';
+    h+='<div class="bk-graf-ipucu hidden" id="bk-graf-ipucu" aria-live="polite"></div></div></div>';
+    var orta=_grafik[Math.floor((n.length-1)/2)];
+    h+='<div class="bk-graf-aylar"><span>'+ayKisa(ilk.ay)+'</span>'+(n.length>4?'<span class="orta" style="left:'+orta.x+'%">'+ayKisa(orta.ay)+'</span>':"")+'<span>'+ayKisa(son.ay)+'</span></div>';
+    h+='<p class="bk-not">Kayıtlardaki bakiyedir; yazdığınız güncel değerler katılmaz.'+(Math.abs(v.ileri)>0.009?" İleri tarihli "+isaretli(v.ileri)+" TL de katılmadı.":"")+'</p>';
+    h+='<details class="bk-graf-tablo"'+(_grafikTablo?" open":"")+'><summary>Tablo olarak göster</summary><table><thead><tr><th scope="col">Ay</th><th scope="col">Değişim</th><th scope="col">Ay sonu bakiyesi</th></tr></thead><tbody>';
+    n.slice().reverse().forEach(function(p){
+      h+='<tr><td>'+esc(ayEtiket(p.ay))+'</td><td'+(p.fark<0?' class="bk-eksi"':"")+'>'+(p.fark?isaretli(p.fark):"–")+'</td><td>'+para(p.bakiye)+'</td></tr>';
+    });
+    return h+'</tbody></table></details></div></section>';
+  }
+  function grafikGoster(i){
+    var p=_grafik&&_grafik[i==null?_grafik.length-1:i],ip=$("bk-graf-ipucu");
+    if(!p) return;
+    $("bk-graf-nokta").style.left=$("bk-graf-dikey").style.left=p.x+"%";
+    $("bk-graf-nokta").style.top=p.y+"%";
+    $("bk-graf-dikey").classList.toggle("hidden",i==null);
+    ip.classList.toggle("hidden",i==null);
+    if(i==null) return;
+    ip.innerHTML="<b>"+para(p.bakiye)+" TL</b><span>"+esc(ayEtiket(p.ay))+(p.fark?" · "+isaretli(p.fark):" · hareket yok")+"</span>";
+    /* Kutu kenardan taşmasın; nokta yukarıdaysa altına iner */
+    ip.style.left=p.x+"%";
+    ip.style.transform="translateX(-"+p.x+"%)";
+    ip.style.top=p.y<45?"auto":"0";
+    ip.style.bottom=p.y<45?"0":"auto";
+  }
+  function baglaGrafik(){
+    var a=$("bk-graf-alan"),s=$("bk-graf-kalem"),sira=null;
+    if(s) s.addEventListener("change",function(){_grafikKalem=this.value;render();$("bk-graf-kalem").focus();});
+    if(!a||!_grafik) return;
+    function goster(i){sira=i;grafikGoster(i);}
+    function oku(e){
+      var r=a.querySelector(".bk-graf-ic").getBoundingClientRect(),son=_grafik.length-1;
+      goster(Math.max(0,Math.min(son,Math.round((e.clientX-r.left)/r.width*son))));
+    }
+    a.addEventListener("pointermove",oku);
+    a.addEventListener("pointerdown",oku);
+    /* Dokunmada parmak kalkınca kutu açık kalsın; başka yere dokununca kapanır */
+    a.addEventListener("pointerleave",function(e){if(e.pointerType==="mouse") goster(null);});
+    a.addEventListener("blur",function(){goster(null);});
+    a.addEventListener("keydown",function(e){
+      var son=_grafik.length-1,y={ArrowLeft:sira==null?son:Math.max(0,sira-1),ArrowRight:sira==null?son:Math.min(son,sira+1),Home:0,End:son}[e.key];
+      if(e.key==="Escape") goster(null);
+      if(y==null) return;
+      e.preventDefault();
+      goster(y);
+    });
+  }
+
   /** BES hatırlatması — birikim toplamına eklenmez. */
   function besKutusuHtml(){
     var toplam=0;
@@ -884,7 +1001,7 @@ var BirikimModule = (function() {
       bos.forEach(function(ad){h+=kalemHtml(ad,kalemler[ad],ozetler[ad],artiToplam,"");});
       h+='</details>';
     }
-    h+='</section><div class="bk-yan">'+donemKutusuHtml(aylar,yillar,renk)+besKutusuHtml()+'</div></div></div>';
+    h+='</section><div class="bk-yan">'+grafikKutusuHtml(kalemler,adlar.slice())+donemKutusuHtml(aylar,yillar,renk)+besKutusuHtml()+'</div></div></div>';
     h+=modallarHtml(adlar);
 
     var eski=c.querySelector(".bk-wrap"),ust=eski?eski.scrollTop:0;
@@ -1048,6 +1165,7 @@ var BirikimModule = (function() {
     }
     else if(is==="bes") besModalAc(_besKayitlar.find(function(k){return k.id===b.dataset.id;})||null);
     else if(is==="donem"){_donemTur=b.dataset.tur;_donemTumu=false;render();}
+    else if(is==="grafik-sure"){_grafikTumu=!!b.dataset.tumu;render();}
     else if(is==="donem-tumu"){_donemTumu=true;render();}
     else if(is==="kayit-tumu"){_tumKayit[kalem]=true;render();}
   }
@@ -1299,6 +1417,7 @@ var BirikimModule = (function() {
         var d=e.target;
         if(d.dataset.kalem) _acik[d.dataset.kalem]=d.open;
         else if(d.dataset.donem) _acikDonem[d.dataset.donem]=d.open;
+        else if(d.classList.contains("bk-graf-tablo")) _grafikTablo=d.open;
         else if(d.classList.contains("bk-boslar")) _boslarAcik=d.open;
       },true);
     }
@@ -1340,6 +1459,7 @@ var BirikimModule = (function() {
     $("bk-amac-sil").addEventListener("click",function(){amacYaz(null);});
     baglaBes();
     baglaDonusum();
+    baglaGrafik();
   }
 
   function besModalAc(kayit){

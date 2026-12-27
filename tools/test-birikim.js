@@ -50,6 +50,22 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
 
   if (kutu.innerHTML.split('data-is="donusum" data-id="d"').length !== 5) fail("donusum hikayeden ve kayitlardan duzenlenir");
 
+  /* Buyume: ay sonu bakiyeleri; ileri tarihli kayit ayrilir, son nokta toplam bakiyedir */
+  function ayli(n) { var d = new Date(); d = new Date(d.getFullYear(), d.getMonth() + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function tablo() { var l = []; kutu.innerHTML.split("bk-graf-tablo")[1].split("</table>")[0].replace(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><td>([^<]*)</g, function (_, a, f, b) { l.push([f, b]); }); return l; }
+  var eskiManuel = bulut.birikim_manuel, eskiDn = bulut.birikim_donusum, eskiIslem = p.IslemlerDB.getAll;
+  p.IslemlerDB.getAll = async function () { return []; };
+  bulut.birikim_donusum = null;
+  bulut.birikim_manuel = { "Fon": [{ id: "a", tarih: ayli(-2) + "-05", tutar: 500 }, { id: "b", tarih: ayli(0) + "-01", tutar: -100 }, { id: "c", tarih: ayli(2) + "-01", tutar: 70 }] };
+  await p.BirikimModule.init();
+  ayni("buyume", tablo(), [["−100,00", "400,00"], ["–", "500,00"], ["+500,00", "500,00"], ["–", "0,00"]]);
+  if (kutu.innerHTML.indexOf("İleri tarihli +70,00 TL") < 0) fail("ileri tarihli");
+  bulut.birikim_manuel.Fon[0].tarih = ayli(-30) + "-05";
+  await p.BirikimModule.init();
+  ayni("son bir yil", [tablo().length, tablo()[12][1]], [13, "500,00"]);
+  bulut.birikim_manuel = eskiManuel; bulut.birikim_donusum = eskiDn; p.IslemlerDB.getAll = eskiIslem;
+  await p.BirikimModule.init();
+
   await p.BirikimModule.kalemAdDegisti("Fon", "Yatırım Fonu");
   ayni("elle kayit yeni ada gecer", Object.keys(bulut.birikim_manuel), ["Yatırım Fonu"]);
   ayni("donusum yeni ada gecer", bulut.birikim_donusum.d.bozulan[0].kalem, "Yatırım Fonu");

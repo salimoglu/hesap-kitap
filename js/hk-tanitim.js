@@ -54,6 +54,7 @@ var HK_TANITIM = (function () {
         "Guncel deger ile birikimin bugunku degerini yazin; kazanciniz TL ve yuzde olarak gorunur.",
         "Hedef ile ulasmak istediginiz tutari ve tarihi yazin; ne kadar kaldigi ve ayda ne kadar gerektigi gorunur.",
         "Para koyarken Her ay tekrarla secilirse kayit her ay Islemler'de sorulur; hedefin aylik tutari da buradan kurulabilir.",
+        "Buyume grafigi birikimin ay ay bakiyesini cizer. Ustune dokunarak ayin tutarini gorun, menuden tek birikim secin.",
         "Donem ozeti her ayin ve yilin birikimini, gelire oranini ve kalemlerini gosterir.",
         "Donustur ile birikimi baska bir birikime aktarin. Elinize gecen tutar kayittakinden fazlaysa fark deger artisi sayilir. Yanlis yazdiginizi Duzenle ile duzeltin.",
         "BES hatirlatmasina kimin adina ayda ne kadar odediginizi yazin. Birikim toplamina eklenmez.",
