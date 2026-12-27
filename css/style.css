@@ -4572,6 +4572,7 @@ html.theme-light .bk-modal-overlay { background: rgba(80, 60, 30, 0.45); }
   font-weight: 400;
   letter-spacing: 0.04em;
 }
+#birikim-container .bk-hikaye-duzen,
 #birikim-container .bk-hikaye-geri {
   flex-shrink: 0;
   background: transparent;
@@ -4584,6 +4585,9 @@ html.theme-light .bk-modal-overlay { background: rgba(80, 60, 30, 0.45); }
   padding: 0;
 }
 #birikim-container .bk-hikaye-geri:hover { color: var(--red); }
+#birikim-container .bk-hikaye-duzen { margin-left: auto; }
+#birikim-container .bk-hikaye-kart-ust button { min-height: 40px; padding: 0 6px; font-size: 12px; }
+#birikim-container .bk-hikaye-duzen:hover { color: var(--gold); }
 #birikim-container .bk-hikaye-ekle {
   flex-shrink: 0;
   background: transparent;
