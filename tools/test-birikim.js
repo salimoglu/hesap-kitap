@@ -8,7 +8,9 @@ function oge() {
   return { innerHTML: "", value: "", style: {}, dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return true; } },
     addEventListener: function () {}, contains: function () { return false; }, querySelector: function () { return oge(); }, querySelectorAll: function () { return []; } };
 }
-var kutu = oge(), bulut = {
+var kutu = oge(), tikla = null;
+kutu.addEventListener = function (ad, is) { if (ad === "click") tikla = is; };
+var bulut = {
   birikim_manuel: { "Fon": [{ id: "m1", tarih: "2025-03-01", tutar: 500 }, { id: "m2", tarih: "2025-04-01", tutar: -100 }] },
   birikim_donusum: { d: { id: "d", tarih: "2026-02-01", hedef: "Ev", bozulan: [{ kalem: "FON", tutar: 300, kayitli: 200 }], eklenen: [{ aciklama: "Kredi", tutar: 700 }] } }
 };
@@ -24,7 +26,7 @@ var p = {
 };
 p.window = p;
 vm.createContext(p);
-["js/db.js", "js/hk-gerial.js", "js/modules/tekrar.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
+["js/db.js", "js/hk-gerial.js", "js/hk-islem-excel.js", "js/modules/tekrar.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
 p.KategorilerDB.getAll = async function () { return [{ id: 1, tip: "gider", grup: "BIRIKIM", ad: "Altın" }, { id: 2, tip: "gider", grup: "BIRIKIM", ad: "Fon" }]; };
 p.IslemlerDB.getAll = async function () {
   return [
@@ -49,6 +51,17 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
   if (ocak.indexOf(">%15<") < 0) fail("cekilen para gelir sayilmaz: 750 / 5000", ocak);
 
   if (kutu.innerHTML.split('data-is="donusum" data-id="d"').length !== 5) fail("donusum hikayeden ve kayitlardan duzenlenir");
+
+  /* Excel: ozet, kayitlar ve aylar ekrandaki bakiyeyle ayni */
+  var kitap = null;
+  p.HK_XLSX = { build: async function (s) { return s; }, download: function (s, ad) { kitap = { s: s, ad: ad }; } };
+  tikla({ target: { closest: function () { return { dataset: { is: "excel" } }; } } });
+  await new Promise(function (o) { setTimeout(o, 20); });
+  var hucre = kitap.s.sheets.map(function (s) { return s.rows.map(function (r) { return r.cells.map(function (c) { return c.v; }); }); });
+  ayni("excel sayfalari", kitap.s.sheets.map(function (s) { return [s.name, s.table.ref]; }), [["Özet", "A4:K7"], ["Kayıtlar", "A4:G11"], ["Aylar", "A4:F" + hucre[2].length]]);
+  ayni("excel ozet", hucre[0].slice(4), [["Ev", 1000, 1000, 1], ["Altın", 750, 750, 2], ["Fon", 200, 200, 4], [], ["Toplam", 1950, 1950, "", 0, "", "", "", "", 0, ""]]);
+  ayni("excel son kayitlar", hucre[1].slice(-3).map(function (r) { return r.slice(1); }), [["Fon", "Kayıtlarda yoktu · program öncesi ve değer artışı", "Değer artışı", 100, 500], ["Fon", "Ev için bozuldu", "Dönüşüm", 300, 200], ["Ev", "Dönüşümle oluştu", "Dönüşüm", 1000, 1000]]);
+  ayni("excel ocak", hucre[2].filter(function (r) { return r[1] === 750; })[0].slice(1), [750, 5000, 0.15, 1150]);
 
   /* Buyume: ay sonu bakiyeleri; ileri tarihli kayit ayrilir, son nokta toplam bakiyedir */
   function ayli(n) { var d = new Date(); d = new Date(d.getFullYear(), d.getMonth() + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
