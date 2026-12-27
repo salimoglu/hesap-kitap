@@ -7200,3 +7200,6 @@ button.bk-bes { cursor: pointer; }
 /* —— Islemlerde tarih araligi —— */
 .islem-aralik { gap: 6px; color: var(--text-muted); }
 .islem-aralik .islem-ara-inp { padding: 0 8px; }
+
+/* —— Uzun listede eski islemler —— */
+.islem-daha { display: block; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--gold); font-family: var(--font-body); font-size: 13px; font-weight: 700; cursor: pointer; }

@@ -1,16 +1,16 @@
 // sw.js — once internet; internet yoksa veya 3 sn icinde cevap gelmezse onbellek
-const CACHE = "hesap-kitap-v325";
+const CACHE = "hesap-kitap-v326";
 /* js/hk-version.js ile ayni olmali; acik sayfalar yeni surumu buradan anlar */
-const SURUM = "2.28";
+const SURUM = "2.29";
 const BASE = self.location.pathname.replace(/\/?sw\.js$/i, "");
 const ASSETS = [
   BASE + "/",
   BASE + "/index.html",
-  BASE + "/css/style.css?v=20261226aralik",
+  BASE + "/css/style.css?v=20261227hizli",
   BASE + "/js/vendor/firebase-app-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-database-compat-10.14.1.js",
   BASE + "/js/vendor/firebase-auth-compat-10.14.1.js",
-  BASE + "/js/hk-version.js?v=20261226aralik",
+  BASE + "/js/hk-version.js?v=20261227hizli",
   BASE + "/js/hk-xlsx.js?v=20261020vefaexcel",
   BASE + "/js/hk-foto.js?v=20261222fotokonu",
   BASE + "/js/hk-erisim.js?v=20261115duzelt",
@@ -25,7 +25,7 @@ const ASSETS = [
   BASE + "/js/hk-gerial.js?v=20261222gerial",
   BASE + "/js/hk-islem-excel.js?v=20261226aralik",
   BASE + "/js/hk-butce.js?v=20261222gercek",
-  BASE + "/js/modules/islemler.js?v=20261226aralik",
+  BASE + "/js/modules/islemler.js?v=20261227hizli",
   BASE + "/js/modules/tekrar.js?v=20261226tasi",
   BASE + "/js/modules/yaklasan.js?v=20261222alacak",
   BASE + "/js/modules/birikim.js?v=20261222birikim",
