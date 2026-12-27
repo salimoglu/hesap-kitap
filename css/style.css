@@ -7209,3 +7209,7 @@ button.bk-bes { cursor: pointer; }
 .bk-deger-not b { color: var(--text-primary); }
 .bk-deger-not em, .bk-ozet-kazanc em { font-style: normal; font-weight: 700; }
 .bk-ozet-kazanc { font-variant-numeric: tabular-nums; }
+
+/* —— Birikim: hedef —— */
+.bk-amac-cubuk { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
+.bk-amac-cubuk i { display: block; height: 100%; border-radius: 3px; background: var(--green); }

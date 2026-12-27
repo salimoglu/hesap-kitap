@@ -104,6 +104,23 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
   await p.BirikimModule.init();
   ayni("deger yoksa bakiye", bakiyeler()["altın"], "750,00");
 
+  /* Hedef: kalan tutar ve ayda gereken; ad degisince tasinir */
+  var b = new Date(), sonra = new Date(b.getFullYear(), b.getMonth() + 4, 28), iki = function (n) { return String(n).padStart(2, "0"); };
+  bulut.birikim_hedef = { h: { id: "h", kalem: "altın", tutar: 1000, tarih: sonra.getFullYear() + "-" + iki(sonra.getMonth() + 1) + "-28", zaman: 1 }, g: { id: "g", kalem: "Yatırım Fonu", tutar: 150, zaman: 1 } };
+  await p.BirikimModule.init();
+  icerir("yuzde", "Hedef %75");
+  icerir("ayda gereken", "Kalan <b>250,00 TL</b> · 4 ay boyunca ayda <b>62,50 TL</b> gerekiyor");
+  icerir("ulasildi", "Hedefe ulaşıldı");
+  geri = await p.BirikimModule.kalemAdDegisti("Yatırım Fonu", "Altın");
+  ayni("tasinan birikimin hedefi kalir", Object.values(bulut.birikim_hedef).map(function (x) { return x.tutar; }), [1000]);
+  await geri();
+  ayni("hedef geri alindi", Object.values(bulut.birikim_hedef).map(function (x) { return x.kalem; }).sort(), ["Yatırım Fonu", "altın"]);
+  bulut.birikim_hedef.h.tarih = "2020-01-01";
+  await p.BirikimModule.init();
+  icerir("tarih gecti", "Hedef tarihi geçti");
+  bulut.birikim_hedef = null;
+  await p.BirikimModule.init();
+
   /* Baska cihazda silinen kayit geri gelmez; okuma basarisizsa cihazdaki kopya kalir */
   var okundu = false, silinen = bulut.birikim_donusum;
   p.HK_KUYRUK = { okunduMu: function () { return okundu; } };
