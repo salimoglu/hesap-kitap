@@ -48,6 +48,8 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
   var ocak = kutu.innerHTML.split('data-donem="2026-01"')[1].split("</details>")[0];
   if (ocak.indexOf(">%15<") < 0) fail("cekilen para gelir sayilmaz: 750 / 5000", ocak);
 
+  if (kutu.innerHTML.split('data-is="donusum" data-id="d"').length !== 5) fail("donusum hikayeden ve kayitlardan duzenlenir");
+
   await p.BirikimModule.kalemAdDegisti("Fon", "Yatırım Fonu");
   ayni("elle kayit yeni ada gecer", Object.keys(bulut.birikim_manuel), ["Yatırım Fonu"]);
   ayni("donusum yeni ada gecer", bulut.birikim_donusum.d.bozulan[0].kalem, "Yatırım Fonu");
