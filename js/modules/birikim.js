@@ -6,6 +6,11 @@ var BirikimModule = (function() {
   var _manuelIslemler = {}; // { kalemAd: [{id,tarih,tutar,aciklama}] }
   var _besKayitlar = []; // [{id, ad, aylik}] — sadece hatırlatma, alttaki birikime karışmaz
   var _donusumler = []; // [{id,tarih,hedef,not,bozulan:[{kalem,tutar}],eklenen:[{aciklama,tutar}]}]
+  /* Kullanıcının yazdığı güncel değerler: [{id,kalem,deger,tarih,zaman,bakiye,fark}]
+     bakiye ve fark (dönüşümlerde gerçekleşen artış) değerin yazıldığı andaki halidir; sonraki hareketler üstüne eklenir */
+  var _degerler = [];
+  var _degerKalem = "";
+  var _yazHata = false; /* son bulut yazması reddedildi */
   var _besYuklendi = false;
   var _dnKaydediyor = false;
   var _dnKilitHedef = "";
@@ -254,11 +259,43 @@ var BirikimModule = (function() {
     return adlar;
   }
 
+  function degerNormalize(v){
+    return Object.values(v||{}).filter(function(x){return x&&x.kalem&&isFinite(parseFloat(x.deger));}).map(function(x){
+      return {id:String(x.id||"dg"+Date.now()+"_"+Math.random().toString(36).slice(2,6)),kalem:String(x.kalem),deger:Math.max(0,kurus(x.deger)),
+        tarih:String(x.tarih||""),zaman:Number(x.zaman)||0,bakiye:kurus(x.bakiye),fark:kurus(x.fark)};
+    });
+  }
+  /** İki cihaz aynı anda yazdıysa sonuncusu geçerlidir. */
+  function degerBul(ad){
+    return _degerler.filter(function(x){return kalemEsit(x.kalem,ad);}).sort(function(a,b){return b.zaman-a.zaman;})[0]||null;
+  }
+  function degerSil(ad){_degerler=_degerler.filter(function(x){return !kalemEsit(x.kalem,ad);});}
+  /** bakiye: net yatırılan; guncel: yazılan değer + sonraki hareketler (değer yazılmadıysa bakiye) */
+  function kalemOzet(ad,liste){
+    var o={bakiye:0,yatirilan:0,kazanc:0,deger:degerBul(ad)};
+    (liste||[]).forEach(function(i){
+      o.bakiye+=i.tutar;
+      if(i.tutar>0&&i.yon!=="deger") o.yatirilan+=i.tutar;
+    });
+    o.bakiye=o.guncel=kurus(o.bakiye);
+    if(o.deger){
+      o.guncel=Math.max(0,kurus(o.deger.deger+o.bakiye-o.deger.bakiye-donusenFark(ad)+o.deger.fark));
+      o.kazanc=kurus(o.guncel-o.bakiye);
+    }
+    return o;
+  }
+  function kazancHtml(k,yatirilan){
+    if(Math.abs(k)<0.01) return "Kazanç yok";
+    var y=yatirilan>0?" (%"+(Math.round(Math.abs(k)/yatirilan*1000)/10).toLocaleString("tr-TR")+")":"";
+    return '<em class="'+(k>0?"bk-arti":"bk-eksi")+'">'+(k>0?"Kazanç +":"Zarar ")+para(Math.abs(k))+y+'</em>';
+  }
+
   async function fbYukle(){
     var nesil = _dnNesil;
     var besFbOk = false;
     var dnFbOk = false;
     var gelenDn = [];
+    var gelenDeger = null;
     if(typeof window._fbDb!=="undefined"&&window._fbDb){
       try{
         var v=await fbRtdbOku("birikim_manuel")||{},manuel={},bozukAd=false;
@@ -272,12 +309,15 @@ var BirikimModule = (function() {
         if(bozukAd) await fbKaydet();
       }
       catch(e){console.error("[Birikim] yukle",(e&&e.code)||e.message||e);}
+      try{var dg=await fbRtdbOku("birikim_deger");if(dg||bulutOkundu("birikim_deger")) gelenDeger=degerNormalize(dg);}
+      catch(e){console.error("[Birikim] deger yukle",(e&&e.code)||e.message||e);}
       try{var b=await fbRtdbOku("birikim_bes");besFbOk=bulutOkundu("birikim_bes");_besKayitlar=besNormalize(b);}
       catch(e){_besKayitlar=[];console.error("[Birikim] bes yukle",(e&&e.code)||e.message||e);}
       try{var dn=await fbRtdbOku("birikim_donusum");gelenDn=donusumNormalize(dn);dnFbOk=bulutOkundu("birikim_donusum");}
       catch(e){gelenDn=[];console.error("[Birikim] donusum yukle",(e&&e.code)||e.message||e);}
     }
     if(nesil!==_dnNesil) return;
+    if(gelenDeger) _degerler=gelenDeger;
     /* Cihazdaki kopya yalnız bulut okunamazsa kullanılır; yoksa başka cihazda silinen kayıt geri gelir */
     if(!besFbOk && !_besKayitlar.length){
       var yerel = besYerelOku();
@@ -319,7 +359,8 @@ var BirikimModule = (function() {
         var obj={};
         Object.keys(_manuelIslemler).forEach(function(ad){obj[anahtarKodla(ad)]=_manuelIslemler[ad];});
         await fbRtdbRef("birikim_manuel").set(obj);
-      }catch(e){console.error("[Birikim] kaydet",e);}
+        _yazHata=false;
+      }catch(e){_yazHata=true;console.error("[Birikim] kaydet",e);}
     }
   }
   async function fbBesKaydet(){
@@ -329,7 +370,8 @@ var BirikimModule = (function() {
         var obj={};
         _besKayitlar.forEach(function(x){if(x&&x.id)obj[x.id]=x;});
         await fbRtdbRef("birikim_bes").set(obj);
-      }catch(e){console.error("[Birikim] bes kaydet",e);}
+        _yazHata=false;
+      }catch(e){_yazHata=true;console.error("[Birikim] bes kaydet",e);}
     }
   }
   async function fbDonusumKaydet(){
@@ -339,12 +381,26 @@ var BirikimModule = (function() {
       try{
         if(!_donusumler.length){
           await fbRtdbRef("birikim_donusum").set(null);
+          _yazHata=false;
           return;
         }
         var obj={};
         _donusumler.forEach(function(x){if(x&&x.id)obj[x.id]=x;});
         await fbRtdbRef("birikim_donusum").set(obj);
-      }catch(e){console.error("[Birikim] donusum kaydet",e);}
+        _yazHata=false;
+      }catch(e){_yazHata=true;console.error("[Birikim] donusum kaydet",e);}
+    }
+  }
+
+  async function fbDegerKaydet(){
+    _dnNesil++;
+    if(typeof window._fbDb!=="undefined"&&window._fbDb){
+      try{
+        var obj={};
+        _degerler.forEach(function(x){obj[x.id]=x;});
+        await fbRtdbRef("birikim_deger").set(obj);
+        _yazHata=false;
+      }catch(e){_yazHata=true;console.error("[Birikim] deger kaydet",e);}
     }
   }
 
@@ -670,7 +726,7 @@ var BirikimModule = (function() {
     return '<button type="button" class="bk-kayit" '+veri+' data-id="'+esc(i.id)+'" title="Düzenle">'+ic+'</button>';
   }
 
-  function kalemHtml(ad,liste,bakiye,artiToplam,renk){
+  function kalemHtml(ad,liste,o,artiToplam,renk){
     var ay=buAy(),buay=0,islemVar=false,key=kalemAnahtar(ad);
     liste.forEach(function(i){
       if(i.kaynak==="islem") islemVar=true;
@@ -678,19 +734,23 @@ var BirikimModule = (function() {
     });
     buay=kurus(buay);
     var donusen=donusenTutar(ad),alt=[];
-    if(bakiye>0.009&&artiToplam>0) alt.push("Payı %"+Math.round(bakiye/artiToplam*100));
-    if(donusen>0.009) alt.push(para(donusen)+" TL → "+donusumHedefAdlari(ad).join(", "));
+    if(o.guncel>0.009&&artiToplam>0) alt.push("Payı %"+Math.round(o.guncel/artiToplam*100));
+    if(o.deger) alt.push(kazancHtml(o.kazanc,o.yatirilan));
+    if(donusen>0.009) alt.push(para(donusen)+" TL → "+esc(donusumHedefAdlari(ad).join(", ")));
     else if(Math.abs(buay)>0.009) alt.push("bu ay "+isaretli(buay));
     if(!alt.length) alt.push(liste.length?"Bu ay hareket yok":"Kayıt yok");
     var h='<details class="bk-kalem" data-kalem="'+esc(key)+'"'+(_acik[key]?" open":"")+'><summary>';
     h+='<i class="bk-nokta" style="background:'+(renk||"var(--border-light)")+'"></i>';
-    h+='<span class="bk-kalem-ad"><b>'+esc(ad)+'</b><span>'+esc(alt.join(" · "))+'</span></span>';
-    h+='<span class="bk-kalem-tl'+(bakiye<-0.009?" bk-eksi":"")+'">'+para(bakiye)+' TL</span></summary>';
+    h+='<span class="bk-kalem-ad"><b>'+esc(ad)+'</b><span>'+alt.join(" · ")+'</span></span>';
+    h+='<span class="bk-kalem-tl'+(o.guncel<-0.009?" bk-eksi":"")+'">'+para(o.guncel)+' TL</span></summary>';
     h+='<div class="bk-kalem-ic"><div class="bk-isler">';
     h+='<button type="button" data-is="koy" data-kalem="'+esc(ad)+'">+ Para koy</button>';
     h+='<button type="button" data-is="cek" data-kalem="'+esc(ad)+'">− Para çek</button>';
+    h+='<button type="button" data-is="deger" data-kalem="'+esc(ad)+'">Güncel değer</button>';
     if(islemVar) h+='<button type="button" class="bk-link" data-is="islemlerde" data-kalem="'+esc(ad)+'">İşlemlerde göster ›</button>';
-    h+='</div>'+donusumHikayeHtml(ad)+donusumGittiHtml(ad);
+    h+='</div>';
+    if(o.deger) h+='<p class="bk-deger-not">Net yatırılan <b>'+para(o.bakiye)+' TL</b> · Değer '+tarihFmt(o.deger.tarih)+' tarihinde yazıldı</p>';
+    h+=donusumHikayeHtml(ad)+donusumGittiHtml(ad);
     if(liste.length){
       var gorunen=_tumKayit[key]?liste:liste.slice(0,8);
       h+='<div class="bk-kayitlar">'+gorunen.map(kayitHtml).join("")+'</div>';
@@ -701,13 +761,13 @@ var BirikimModule = (function() {
 
   function render(){
     var c=$("birikim-container");if(!c)return;
-    var kalemler=tumKalemler(),bakiyeler={},toplam=0,artiToplam=0;
+    var kalemler=tumKalemler(),ozetler={},bakiyeler={},toplam=0,net=0,artiToplam=0,degerli=0,kazanc=0,yatirilan=0;
     var adlar=Object.keys(kalemler);
     adlar.forEach(function(ad){
-      var b=0;
-      kalemler[ad].forEach(function(i){b+=i.tutar;});
-      b=bakiyeler[ad]=kurus(b);
+      var o=ozetler[ad]=kalemOzet(ad,kalemler[ad]),b=bakiyeler[ad]=o.guncel;
       toplam=kurus(toplam+b);
+      net=kurus(net+o.bakiye);
+      if(o.deger){degerli++;kazanc=kurus(kazanc+o.kazanc);yatirilan+=o.yatirilan;}
       if(b>0.009) artiToplam+=b;
     });
     var dolu=adlar.filter(function(ad){return Math.abs(bakiyeler[ad])>0.009;})
@@ -722,8 +782,9 @@ var BirikimModule = (function() {
     var buYilV=yillar.filter(function(d){return d.key===buAy().slice(0,4);})[0];
     var ilk=ilkBirikimTarihi(kalemler);
 
-    var h='<div class="bk-wrap"><section class="bk-kutu bk-ozet"><div class="bk-ozet-ust"><div>';
-    h+='<div class="bk-ozet-l">Toplam birikim</div><div class="bk-ozet-t'+(toplam<-0.009?" bk-eksi":"")+'">'+para(toplam)+' TL</div>';
+    var h='<div class="bk-wrap">'+(_yazHata?'<p class="tk-hata" role="alert">Son değişiklik buluta kaydedilemedi, yalnız bu cihazda duruyor. Öteki cihazlarda görünmez. Sayfayı yenileyip denetleyin.</p>':"")+'<section class="bk-kutu bk-ozet"><div class="bk-ozet-ust"><div>';
+    h+='<div class="bk-ozet-l">'+(degerli?"Birikimin güncel değeri":"Toplam birikim")+'</div><div class="bk-ozet-t'+(toplam<-0.009?" bk-eksi":"")+'">'+para(toplam)+' TL</div>';
+    if(degerli) h+='<div class="bk-ozet-l bk-ozet-kazanc">Net yatırılan '+para(net)+' TL · '+kazancHtml(kazanc,yatirilan)+'</div>';
     if(ilk) h+='<div class="bk-ozet-l">İlk kayıt '+esc(tarihGunEtiket(ilk))+'</div>';
     h+='</div><div class="bk-ozet-btn"><button type="button" class="btn-primary" data-is="koy" data-kalem="">+ Ekle</button>';
     if(artiToplam>0) h+='<button type="button" class="btn-secondary" id="bk-donustur-ac">Dönüştür</button>';
@@ -740,10 +801,10 @@ var BirikimModule = (function() {
 
     h+='<div class="bk-govde"><section class="bk-kutu bk-kalemler"><div class="bk-kutu-bas"><h3>Birikimlerim</h3></div>';
     if(!dolu.length) h+='<p class="bk-not">Henüz birikim yok. “+ Ekle” ile başlayın veya İşlemler’de BİRİKİM grubundan bir kategoriyle gider girin; ikisi de burada görünür.</p>';
-    dolu.forEach(function(ad){h+=kalemHtml(ad,kalemler[ad],bakiyeler[ad],artiToplam,renk[ad]);});
+    dolu.forEach(function(ad){h+=kalemHtml(ad,kalemler[ad],ozetler[ad],artiToplam,renk[ad]);});
     if(bos.length){
       h+='<details class="bk-boslar"'+(_boslarAcik?" open":"")+'><summary>Bakiyesi olmayanlar ('+bos.length+')</summary>';
-      bos.forEach(function(ad){h+=kalemHtml(ad,kalemler[ad],bakiyeler[ad],artiToplam,"");});
+      bos.forEach(function(ad){h+=kalemHtml(ad,kalemler[ad],ozetler[ad],artiToplam,"");});
       h+='</details>';
     }
     h+='</section><div class="bk-yan">'+donemKutusuHtml(aylar,yillar,renk)+besKutusuHtml()+'</div></div></div>';
@@ -784,6 +845,18 @@ var BirikimModule = (function() {
     h+='<p class="tk-hata" id="bk-hata" role="alert"></p></div><div class="modal-footer">';
     h+='<button type="button" class="btn-danger hidden" id="bk-sil">Sil</button><button type="button" class="btn-secondary" id="bk-iptal">İptal</button>';
     h+='<button type="button" class="btn-primary" id="bk-kaydet">Ekle</button></div></div></div>';
+
+    /* Güncel değer */
+    h+='<div class="bk-modal-overlay hidden" id="bk-deger-modal"><div class="modal-box modal-sm" role="dialog" aria-labelledby="bk-deger-baslik">';
+    h+='<div class="modal-header"><h2 class="modal-title" id="bk-deger-baslik"></h2>';
+    h+='<button type="button" class="modal-close" id="bk-deger-kapat" aria-label="Kapat">&#10005;</button></div><div class="modal-body">';
+    h+='<div class="field-group"><label class="field-label" for="bk-deger-inp">Bugünkü değeri (TL)</label>';
+    h+='<input type="text" id="bk-deger-inp" class="field-input" placeholder="0,00" inputmode="decimal" autocomplete="off"/></div>';
+    h+='<p class="bk-deger-not" id="bk-deger-sonuc" aria-live="polite"></p>';
+    h+='<p class="bk-deger-not">Bozdursanız bugün elinize geçecek tutarı yazın. Sonradan koyup çektikleriniz bu değere kendiliğinden eklenir.</p>';
+    h+='<p class="tk-hata" id="bk-deger-hata" role="alert"></p></div><div class="modal-footer">';
+    h+='<button type="button" class="btn-danger hidden" id="bk-deger-sil">Kaldır</button><button type="button" class="btn-secondary" id="bk-deger-iptal">İptal</button>';
+    h+='<button type="button" class="btn-primary" id="bk-deger-kaydet">Kaydet</button></div></div></div>';
 
     /* Birikimi başka birikime dönüştürme */
     h+='<div class="bk-modal-overlay hidden" id="bk-donusum-modal">';
@@ -863,6 +936,7 @@ var BirikimModule = (function() {
     if(!b) return;
     var is=b.dataset.is,kalem=b.dataset.kalem;
     if(is==="koy"||is==="cek") kayitModalAc({yon:is,kalem:kalem});
+    else if(is==="deger") degerModalAc(kalem);
     else if(is==="manuel"){
       var m=(_manuelIslemler[kalem]||[]).find(function(x){return String(x.id)===b.dataset.id;});
       if(m) kayitModalAc({yon:m.tutar<0?"cek":"koy",kalem:kalem,kayit:m});
@@ -887,7 +961,7 @@ var BirikimModule = (function() {
     var koy=_yon==="koy";
     $("bk-isle-not").textContent=$("bk-inp-isle").checked
       ?(koy?"Gider olarak eklenir, bakiyenizden düşer.":"Gelir olarak eklenir, bakiyenize döner.")
-      :(koy?"Yalnızca birikimde görünür. Eskiden yatırılan para veya değer artışı için.":"Yalnızca birikimden düşer. Değer kaybı veya düzeltme için.");
+      :(koy?"Yalnızca birikimde görünür. Eskiden yatırılan para için. Değer artışını “Güncel değer” ile yazın.":"Yalnızca birikimden düşer. Düzeltme için.");
   }
   function kalemSecildi(){
     $("bk-inp-yeni").classList.toggle("hidden",$("bk-inp-kalem").value!=="__YENI__");
@@ -924,6 +998,60 @@ var BirikimModule = (function() {
     _duzenlenen=null;
   }
 
+  function degerOzeti(){return kalemOzet(_degerKalem,tumKalemler()[_degerKalem]);}
+  function degerModalAc(ad){
+    _degerKalem=ad;
+    var o=degerOzeti();
+    $("bk-deger-baslik").textContent=ad+" güncel değeri";
+    $("bk-deger-inp").value=o.deger?tutarYaz(o.guncel):"";
+    $("bk-deger-hata").textContent="";
+    $("bk-deger-sil").classList.toggle("hidden",!o.deger);
+    degerSonucYaz();
+    _modalKoruma=Date.now()+450;
+    var modal=$("bk-deger-modal");
+    modal.classList.remove("hidden");
+    modal.style.pointerEvents="none";
+    setTimeout(function(){
+      modal.style.pointerEvents="";
+      if(!modal.classList.contains("hidden")) $("bk-deger-inp").select();
+    },350);
+  }
+  function degerModalKapat(){$("bk-deger-modal").classList.add("hidden");}
+  /** Kutudaki değer; boş ya da anlaşılmazsa null. Sıfır geçerlidir. */
+  function degerOku(){
+    var v=$("bk-deger-inp").value.trim(),n=tutarMetinOku(v);
+    return n>0?n:/^0+([.,]0*)?$/.test(v)?0:null;
+  }
+  function degerSonucYaz(){
+    var o=degerOzeti(),n=degerOku();
+    $("bk-deger-sonuc").innerHTML="Net yatırılan <b>"+para(o.bakiye)+" TL</b>"+(n===null?"":" · "+kazancHtml(kurus(n-o.bakiye),o.yatirilan));
+  }
+  async function degerYaz(yeni){
+    var ad=_degerKalem,eski=degerBul(ad);
+    degerModalKapat();
+    degerSil(ad);
+    if(yeni) _degerler.push(yeni);
+    _acik[kalemAnahtar(ad)]=true;
+    hkGeriAlGoster(yeni?"Güncel değer yazıldı":"Güncel değer kaldırıldı",async function(){
+      degerSil(ad);
+      if(eski) _degerler.push(eski);
+      await fbDegerKaydet();
+      render();
+    });
+    await fbDegerKaydet();
+    render();
+  }
+  function degerKaydet(){
+    var n=degerOku();
+    if(n===null){
+      $("bk-deger-hata").textContent=$("bk-deger-inp").value.trim()?TUTAR_ANLASILMADI:"Değeri yazın.";
+      $("bk-deger-inp").focus();
+      return;
+    }
+    var o=degerOzeti();
+    return degerYaz({id:"dg"+Date.now()+"_"+Math.random().toString(36).slice(2,6),kalem:_degerKalem,deger:n,tarih:bugun(),zaman:Date.now(),bakiye:o.bakiye,fark:donusenFark(_degerKalem)});
+  }
+
   function manuelCikar(kalem,id){
     var l=(_manuelIslemler[kalem]||[]).filter(function(x){return x&&x.id!==id;});
     if(l.length) _manuelIslemler[kalem]=l;
@@ -947,6 +1075,11 @@ var BirikimModule = (function() {
     var eski=_duzenlenen,no=null;
     var eskiKayit=eski&&(_manuelIslemler[eski.kalem]||[]).find(function(x){return x.id===eski.id;});
     var yeni={id:"m"+Date.now()+"_"+Math.random().toString(36).slice(2,6),tarih:tarih,tutar:yon==="cek"?-tutar:tutar,aciklama:aciklama};
+    if(yon==="cek"){
+      var kalemler=tumKalemler(),mevcut=kalemOzet(ad,kalemler[ad]).guncel;
+      if(eskiKayit&&kalemEsit(eski.kalem,ad)) mevcut=kurus(mevcut-eskiKayit.tutar);
+      if(tutar>mevcut+0.009&&!confirm("“"+ad+"” birikiminde "+para(mevcut)+" TL var, "+para(tutar)+" TL çekiyorsunuz. Yine de kaydedilsin mi?")) return;
+    }
     _kaydediyor=true;
     try{
       if(isle){
@@ -1015,6 +1148,15 @@ var BirikimModule = (function() {
     ["bk-inp-tutar","bk-inp-aciklama","bk-inp-yeni"].forEach(function(id){
       $(id).addEventListener("keydown",function(e){if(e.key==="Enter") kayitKaydet();});
     });
+    $("bk-deger-kapat").addEventListener("click",degerModalKapat);
+    $("bk-deger-iptal").addEventListener("click",degerModalKapat);
+    $("bk-deger-modal").addEventListener("click",function(e){
+      if(e.target===$("bk-deger-modal")&&Date.now()>=_modalKoruma) degerModalKapat();
+    });
+    $("bk-deger-inp").addEventListener("input",function(){$("bk-deger-hata").textContent="";degerSonucYaz();});
+    $("bk-deger-inp").addEventListener("keydown",function(e){if(e.key==="Enter") degerKaydet();});
+    $("bk-deger-kaydet").addEventListener("click",degerKaydet);
+    $("bk-deger-sil").addEventListener("click",function(){degerYaz(null);});
     baglaBes();
     baglaDonusum();
   }
@@ -1229,16 +1371,14 @@ var BirikimModule = (function() {
     var h="";
     var say=0;
     adlar.forEach(function(ad){
-      var bakiye=0;
-      (kalemler[ad]||[]).forEach(function(i){bakiye+=parseFloat(i.tutar)||0;});
-      bakiye=kurus(bakiye);
-      if(bakiye<=0.009) return;
+      var o=kalemOzet(ad,kalemler[ad]),bakiye=o.bakiye;
+      if(o.guncel<=0.009) return;
       if(_dnKilitHedef&&kalemEsit(ad,_dnKilitHedef)) return;
       say++;
-      h+='<div class="bk-dn-kaynak" data-kalem="'+encodeURIComponent(ad)+'" data-bakiye="'+bakiye+'">';
+      h+='<div class="bk-dn-kaynak" data-kalem="'+encodeURIComponent(ad)+'" data-bakiye="'+bakiye+'" data-guncel="'+o.guncel+'">';
       h+='<div class="bk-dn-kaynak-ust">';
       h+='<span class="bk-dn-kaynak-ad">'+esc(ad)+'</span>';
-      h+='<span class="bk-dn-kaynak-bak">Kayıtlarda '+para(bakiye)+' TL</span>';
+      h+='<span class="bk-dn-kaynak-bak">Kayıtlarda '+para(bakiye)+' TL'+(o.deger?' · güncel '+para(o.guncel)+' TL':'')+'</span>';
       h+='</div>';
       h+='<div class="bk-dn-kaynak-alt">';
       h+='<input type="text" class="field-input bk-dn-tutar" inputmode="decimal" placeholder="Gerçek bozulan tutar" aria-label="'+esc(ad)+' bozulacak tutar" autocomplete="off"/>';
@@ -1304,7 +1444,7 @@ var BirikimModule = (function() {
     document.querySelectorAll("#bk-donusum-modal .bk-dn-kaynak").forEach(function(row){
       var inp=row.querySelector(".bk-dn-tutar");
       if(!inp||inp.disabled) return;
-      inp.value=tutarYaz(kurus(row.getAttribute("data-bakiye")));
+      inp.value=tutarYaz(kurus(row.getAttribute("data-guncel")));
     });
     donusumOzetGuncelle();
   }
@@ -1407,8 +1547,6 @@ var BirikimModule = (function() {
       if(Date.now()<_modalKoruma) return;
       donusumModalKapat();
     });
-    var box=modal.querySelector(".modal-box");
-    if(box) box.addEventListener("click",function(e){ e.stopPropagation(); });
     modal.addEventListener("click",function(e){
       var tumu=e.target.closest?e.target.closest(".bk-dn-tumu"):null;
       if(tumu&&modal.contains(tumu)){
@@ -1416,7 +1554,7 @@ var BirikimModule = (function() {
         var row=tumu.closest(".bk-dn-kaynak");
         var inp=row&&row.querySelector(".bk-dn-tutar");
         if(inp&&!inp.disabled){
-          inp.value=tutarYaz(kurus(row.getAttribute("data-bakiye")));
+          inp.value=tutarYaz(kurus(row.getAttribute("data-guncel")));
           donusumOzetGuncelle();
         }
         return;
@@ -1464,7 +1602,7 @@ var BirikimModule = (function() {
   /** Yalnız birikimde duran kayıtların ve dönüşümlerin sayısı */
   async function kayitSayisi(ad){
     if(!_besYuklendi) await fbYukle();
-    var n=donusumlerHedef(ad).length+donusumlerKaynak(ad).length;
+    var n=donusumlerHedef(ad).length+donusumlerKaynak(ad).length+(degerBul(ad)?1:0);
     Object.keys(_manuelIslemler).forEach(function(k){if(kalemEsit(k,ad)) n+=_manuelIslemler[k].length;});
     return n;
   }
@@ -1474,6 +1612,7 @@ var BirikimModule = (function() {
   async function kalemAdDegisti(eski,yeni){
     if(!_besYuklendi) await fbYukle();
     var tasinan=[],ekler=[],eskiDn=[],kalan=[];
+    var dE=degerBul(eski),dY=kalemEsit(eski,yeni)?null:degerBul(yeni),fE=donusenFark(eski),fY=kalemEsit(eski,yeni)?0:donusenFark(yeni),kalkanFark=0;
     function yeniId(){return "m"+Date.now()+"_"+Math.random().toString(36).slice(2,8);}
     function ekle(tarih,tutar,aciklama){
       if(!(tutar>0.009)) return;
@@ -1484,7 +1623,8 @@ var BirikimModule = (function() {
     async function yaz(manuel,dn){
       if(manuel) await fbKaydet();
       if(dn) await fbDonusumKaydet();
-      if(manuel||dn) await tazele(false);
+      if(dE||dY) await fbDegerKaydet();
+      if(manuel||dn||dE||dY) await tazele(false);
     }
     Object.keys(_manuelIslemler).forEach(function(k){
       if(k===yeni||!kalemEsit(k,eski)) return;
@@ -1501,6 +1641,7 @@ var BirikimModule = (function() {
       /* Kaynak ile hedef aynı birikim olduysa aralarında dönüşüm kalmaz; bakiyeyi değiştiren kısım kayıt olarak durur */
       d.bozulan=d.bozulan.filter(function(b){
         if(!kalemEsit(b.kalem,d.hedef)) return true;
+        kalkanFark+=bozulanFark(b);
         ekle(d.tarih,bozulanFark(b),"Değer artışı");
         return false;
       });
@@ -1508,6 +1649,16 @@ var BirikimModule = (function() {
       else d.eklenen.forEach(function(e){ekle(d.tarih,kurus(e.tutar),e.aciklama);});
     });
     if(eskiDn.length) _donusumler=donusumNormalize(kalan);
+    if(dE||dY){
+      /* İki birikimin güncel değeri toplanır; değeri yazılmamış olan kendi bakiyesiyle katılır */
+      degerSil(eski);
+      degerSil(yeni);
+      var var_=[dE,dY].filter(Boolean);
+      _degerler.push({id:"dg"+Date.now()+"_"+Math.random().toString(36).slice(2,6),kalem:yeni,zaman:Date.now(),
+        tarih:var_.map(function(x){return x.tarih;}).sort()[0],
+        deger:kurus(var_.reduce(function(t,x){return t+x.deger;},0)),bakiye:kurus(var_.reduce(function(t,x){return t+x.bakiye;},0)),
+        fark:kurus((dE?dE.fark:fE)+(dY?dY.fark:fY)-kalkanFark)});
+    }
     await yaz(tasinan.length||ekler.length,eskiDn.length);
     return async function(){
       ekler.forEach(function(id){manuelCikar(yeni,id);});
@@ -1521,6 +1672,7 @@ var BirikimModule = (function() {
         _donusumler=_donusumler.filter(function(x){return x.id!==d.id;}).concat(d);
       });
       if(eskiDn.length) _donusumler=donusumNormalize(_donusumler);
+      if(dE||dY){degerSil(yeni);_degerler=_degerler.concat([dE,dY].filter(Boolean));}
       await yaz(tasinan.length||ekler.length,eskiDn.length);
     };
   }

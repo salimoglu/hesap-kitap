@@ -51,6 +51,7 @@ var HK_TANITIM = (function () {
         "+ Ekle ile birikime para koyun veya cekin. Islemler'e de yaz acikken kayit iki yerde birden gorunur.",
         "Islemler'de BIRIKIM kategorisine girilen gider birikime eklenir, gelir birikimden duser.",
         "Bir birikime dokununca kayitlari acilir. Kayda dokunarak duzeltebilir veya silebilirsiniz.",
+        "Guncel deger ile birikimin bugunku degerini yazin; kazanciniz TL ve yuzde olarak gorunur.",
         "Donem ozeti her ayin ve yilin birikimini, gelire oranini ve kalemlerini gosterir.",
         "Donustur ile birikimi baska bir birikime aktarin. Elinize gecen tutar kayittakinden fazlaysa fark deger artisi sayilir.",
         "BES hatirlatmasina kimin adina ayda ne kadar odediginizi yazin. Birikim toplamina eklenmez.",

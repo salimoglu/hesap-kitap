@@ -7203,3 +7203,9 @@ button.bk-bes { cursor: pointer; }
 
 /* —— Uzun listede eski islemler —— */
 .islem-daha { display: block; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--gold); font-family: var(--font-body); font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* —— Birikim: guncel deger ve kazanc —— */
+.bk-deger-not { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.bk-deger-not b { color: var(--text-primary); }
+.bk-deger-not em, .bk-ozet-kazanc em { font-style: normal; font-weight: 700; }
+.bk-ozet-kazanc { font-variant-numeric: tabular-nums; }
