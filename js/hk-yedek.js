@@ -12,7 +12,7 @@
     kredi_harcamalar: "Kredi kartı harcamaları", kredi_kartlar: "Kredi kartları", kart_gunleri: "Kart son ödeme günleri", kredi_abonelikler: "Abonelikler",
     urunler: "Ürünler", urun: "Ürünler (eski)", cocugum: "Çocuğum", cocugum_cocuklar: "Çocuklar", altin_kayitlar: "Altın",
     vefa2: "Vefa", vefa: "Vefa (eski)", muhtac: "Muhtaç", verilen_altinlar: "Verilen altınlar",
-    birikim_manuel: "Birikim", birikim_bes: "BES", birikim_donusum: "Birikim dönüştürme", birikim_deger: "Birikim güncel değerleri"
+    birikim_manuel: "Birikim", birikim_bes: "BES", birikim_donusum: "Birikim dönüştürme", birikim_deger: "Birikim güncel değerleri", birikim_hedef: "Birikim hedefleri"
   };
 
   /* —— Veri islemleri (arayuzden bagimsiz) —— */
