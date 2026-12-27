@@ -6,7 +6,7 @@ function fail(ad, d) { console.error("FAIL", ad, d === undefined ? "" : JSON.str
 
 function oge() {
   return { innerHTML: "", value: "", style: {}, dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return true; } },
-    addEventListener: function () {}, querySelector: function () { return oge(); }, querySelectorAll: function () { return []; } };
+    addEventListener: function () {}, contains: function () { return false; }, querySelector: function () { return oge(); }, querySelectorAll: function () { return []; } };
 }
 var kutu = oge(), bulut = {
   birikim_manuel: { "Fon": [{ id: "m1", tarih: "2025-03-01", tutar: 500 }, { id: "m2", tarih: "2025-04-01", tutar: -100 }] },
@@ -17,14 +17,14 @@ var p = {
   console: console, setTimeout: setTimeout,
   localStorage: { getItem: function (k) { return ls[k] || null; }, setItem: function (k, v) { ls[k] = v; } },
   addEventListener: function () {},
-  document: { getElementById: function (id) { return id === "birikim-container" ? kutu : oge(); }, querySelectorAll: function () { return []; } },
+  document: { addEventListener: function () {}, getElementById: function (id) { return id === "birikim-container" ? kutu : oge(); }, querySelectorAll: function () { return []; } },
   _fbDb: {},
   fbRtdbOku: async function (y) { return JSON.parse(JSON.stringify(bulut[y] || null)); },
   fbRtdbRef: function (y) { return { set: async function (v) { bulut[y] = JSON.parse(JSON.stringify(v)); } }; }
 };
 p.window = p;
 vm.createContext(p);
-["js/db.js", "js/hk-gerial.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
+["js/db.js", "js/hk-gerial.js", "js/modules/tekrar.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
 p.KategorilerDB.getAll = async function () { return [{ id: 1, tip: "gider", grup: "BIRIKIM", ad: "Altın" }, { id: 2, tip: "gider", grup: "BIRIKIM", ad: "Fon" }]; };
 p.IslemlerDB.getAll = async function () {
   return [
@@ -118,6 +118,35 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
   bulut.birikim_hedef.h.tarih = "2020-01-01";
   await p.BirikimModule.init();
   icerir("tarih gecti", "Hedef tarihi geçti");
+  bulut.birikim_hedef = null;
+  await p.BirikimModule.init();
+
+  /* Duzenli birikim: Tekrarlayan kayitlari birikim kartinda ve hedefte gorunur */
+  var T = p.TekrarModule, simdi = new Date(), buAy = simdi.getFullYear() + "-" + iki(simdi.getMonth() + 1), gelecek = T.ayEkle(buAy, 1);
+  p.hkEsc = String;
+  p.YaklasanModule = { ciz: function () {} };
+  p.HKKategori = p.HKKategori || {};
+  p.hkBugun = p.hkBugun || function () { return buAy + "-" + iki(simdi.getDate()); };
+  await T.init();
+  if (!T.hazirMi()) fail("tekrar hazir");
+  bulut.birikim_hedef = { h: { id: "h", kalem: "altın", tutar: 1000, tarih: T.ayEkle(buAy, 4) + "-28", zaman: 1 } };
+  await p.BirikimModule.init();
+  icerir("hedeften kur", "Her ay 62,50 TL ayır");
+  var tk = await T.ekle({ kategori: p.HKKategori.canonicalEtiket("BIRIKIM", "Altın"), tutar: 50, aciklama: "", gun: 5, baslangic: gelecek });
+  ayni("bulutta duzenli", Object.values(bulut.tekrarlar).map(function (x) { return [x.katId, x.tip, x.gun, x.baslangic]; }), [[1, "gider", 5, gelecek]]);
+  await p.BirikimModule.init();
+  icerir("duzenli satiri", "Her ayın 5. günü <b>50,00 TL</b> · sıradaki 05." + gelecek.split("-").reverse().join("."));
+  icerir("eksik", '<em class="bk-eksi">12,50 TL</em> eksik');
+  bulut.birikim_hedef.h.tarih = "";
+  await p.BirikimModule.init();
+  icerir("sure", "Ayda 50,00 TL ile hedefe yaklaşık 5 ayda ulaşılır");
+  await T.kaldir(tk);
+  tk = await T.ekle({ kategori: p.HKKategori.canonicalEtiket("BIRIKIM", "Altın"), tutar: 50, aciklama: "", gun: 1, baslangic: buAy });
+  await p.BirikimModule.init();
+  icerir("bekleyen", "01." + buAy.split("-").reverse().join(".") + " ekleme bekliyor");
+  await T.kaldir(tk);
+  ayni("kaldirildi", bulut.tekrarlar, {});
+  if (await T.ekle({ kategori: "YOK - Yok", tutar: 1, gun: 1, baslangic: buAy }) !== null) fail("kategorisiz duzenli");
   bulut.birikim_hedef = null;
   await p.BirikimModule.init();
 

@@ -463,6 +463,13 @@ const IslemlerModule = (() => {
     var l=$("islem-list");if(l)l.scrollTop=l.scrollHeight;
   }
 
+  /** Günü gelen tekrarlayan kayıtları gösterir. */
+  function bekleyenGoster(){
+    if(mobilPanelAktifMi())mobilPanelSec("liste");
+    window.hkSekmeAc("islemler");
+    $("tekrar-bekleyen").scrollIntoView({block:"center"});
+  }
+
   function iozAyKatIslemSec(tip, kat){
     iozKatIslemToggle(_iozSeciliKatIslem, tip, kat);
     if(_iozSeciliKatIslem.tip&&_iozSeciliKatIslem.kat){
@@ -2183,5 +2190,5 @@ const IslemlerModule = (() => {
     });
     return _initPromise;
   }
-  return{init,yukle,duzenle:modalAc,katGoster};
+  return{init,yukle,duzenle:modalAc,katGoster,bekleyenGoster};
 })();
