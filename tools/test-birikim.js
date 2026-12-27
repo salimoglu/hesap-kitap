@@ -76,6 +76,34 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
   if (ocak.indexOf('bk-donem-tl">800,00<') < 0 || ocak.indexOf(">%15<") < 0 || ocak.indexOf("<b>800,00</b>") < 0) fail("donem toplami", ocak);
   bulut.birikim_manuel["Yatırım Fonu"].pop();
 
+  /* Guncel deger: sonraki hareketler eklenir, donusumde gerceklesen artis dusulur */
+  bulut.birikim_donusum.d.tarih = "2026-02-01";
+  function degerYaz(kalem, deger, bakiye, fark) { return { id: "g" + kalem, kalem: kalem, deger: deger, tarih: "2026-12-01", zaman: 1, bakiye: bakiye, fark: fark }; }
+  var fon = degerYaz("Yatırım Fonu", 260, 200, 100), altin = degerYaz("altın", 900, 600, 0);
+  bulut.birikim_deger = { a: fon, b: altin };
+  await p.BirikimModule.init();
+  ayni("guncel degerler", bakiyeler(), { "altın": "1.050,00", "ev": "1.000,00", "yatırım fonu": "260,00", "fon": "0,00" });
+  function icerir(ad, s) { if (kutu.innerHTML.indexOf(s) < 0) fail(ad, s); }
+  icerir("kalem kazanci", "Kazanç +300,00 (%30)");
+  icerir("toplam", ">2.310,00 TL<");
+  icerir("toplam kazanc", "Net yatırılan 1.950,00 TL");
+  bulut.birikim_donusum.e = { id: "e", tarih: "2026-12-10", hedef: "Ev", bozulan: [{ kalem: "Altın", tutar: 1050, kayitli: 750 }] };
+  await p.BirikimModule.init();
+  ayni("tamami degerinden bozuldu", [bakiyeler()["altın"], bakiyeler().ev], ["0,00", "2.050,00"]);
+  delete bulut.birikim_donusum.e;
+  await p.BirikimModule.init();
+  var once2 = JSON.stringify(bakiyeler());
+  geri = await p.BirikimModule.kalemAdDegisti("Yatırım Fonu", "Ev");
+  ayni("kaynak hedefe tasininca deger korunur", bakiyeler().ev, "1.260,00");
+  await geri();
+  ayni("deger geri alindi", JSON.stringify(bakiyeler()), once2);
+  geri = await p.BirikimModule.kalemAdDegisti("Ev", "Altın");
+  ayni("degersiz birikim degerliye eklendi", bakiyeler()["altın"], "2.050,00");
+  await geri();
+  bulut.birikim_deger = null;
+  await p.BirikimModule.init();
+  ayni("deger yoksa bakiye", bakiyeler()["altın"], "750,00");
+
   /* Baska cihazda silinen kayit geri gelmez; okuma basarisizsa cihazdaki kopya kalir */
   var okundu = false, silinen = bulut.birikim_donusum;
   p.HK_KUYRUK = { okunduMu: function () { return okundu; } };
