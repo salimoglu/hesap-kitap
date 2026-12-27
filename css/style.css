@@ -7210,6 +7210,8 @@ button.bk-bes { cursor: pointer; }
 .bk-deger-not em, .bk-ozet-kazanc em { font-style: normal; font-weight: 700; }
 .bk-ozet-kazanc { font-variant-numeric: tabular-nums; }
 
+/* —— Birikim: düzenli —— */
+.bk-duzenli { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; }
 /* —— Birikim: hedef —— */
 .bk-amac-cubuk { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
 .bk-amac-cubuk i { display: block; height: 100%; border-radius: 3px; background: var(--green); }

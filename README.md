@@ -12,7 +12,7 @@ Telefona ve bilgisayara kurulabilen kişisel finans uygulaması (PWA). İnternet
 | Bütçe (İşlemler içinde) | Aylık plan, gerçekleşen tutar ve Excel raporu | `js/modules/yukle.js`, `js/hk-butce.js` |
 | Tekrarlayan işlemler (İşlemler içinde) | Her ay aynı olan kayıtları günü gelince sorar | `js/modules/tekrar.js` |
 | Yaklaşan ödemeler (İşlemler içinde) | Önümüzdeki 30 günün kart, borç ve tekrarlayan ödemeleri | `js/modules/yaklasan.js` |
-| Birikim | Para koyma ve çekme (İşlemler ile ortak), güncel değer ve kazanç, hedef, dönem özeti, dönüştürme, BES hatırlatması | `js/modules/birikim.js` |
+| Birikim | Para koyma ve çekme (İşlemler ile ortak), güncel değer ve kazanç, hedef, düzenli birikim (Tekrarlayan ile ortak), dönem özeti, dönüştürme, BES hatırlatması | `js/modules/birikim.js` |
 | Arabam | Km, bakım, muayene, sigorta ve kasko takibi; araç giderleri ve yıllık dökümü | `js/modules/arabam.js` |
 | Kredi K. | Kart kart aylık ödemeler; taksit, her ay ödenenler, abonelik listesi | `js/modules/kredi.js` |
 | Alac/Borc | Kişi kişi alacak ve borçlar; tek ödeme, taksit, kısmi ödeme, döviz ve altın | `js/modules/alacaklar.js` |

@@ -3,7 +3,7 @@
 var TekrarModule = (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var _liste = [], _uid = "", _duzenlenen = null, _tip = "gider", _kat = [], _mesgul = false;
+  var _liste = [], _uid = "", _duzenlenen = null, _tip = "gider", _kat = [], _mesgul = false, _hazir = false;
 
   /* —— Hesap —— */
   function iki(n) { return String(n).padStart(2, "0"); }
@@ -57,7 +57,10 @@ var TekrarModule = (function () {
   function tarihYaz(t) { return t.split("-").reverse().join("."); }
   function bul(id) { return _liste.find(function (t) { return t.id === id; }); }
 
+  /** Birikim ekranindaki duzenli birikim satirlari yenilensin */
+  function haberVer() { try { window.dispatchEvent(new CustomEvent("hk-tekrar-degisti")); } catch (e) {} }
   async function kaydet() {
+    haberVer();
     var o = {};
     _liste.forEach(function (t) { o[t.id] = t; });
     try { await fbRtdbRef("tekrarlar").set(o); } catch (e) { console.error("[Tekrar] kaydet", e); }
@@ -249,6 +252,12 @@ var TekrarModule = (function () {
     c.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && e.target.classList.contains("tk-tutar")) { e.preventDefault(); ekleSatirlar([e.target.closest(".tk-satir")]); }
     });
+    /* Kategori adi degisince satirlar ve eklenecek islem yeni adla ciksin */
+    window.addEventListener("hk-kategoriler-degisti", async function () {
+      try { _kat = await KategorilerDB.getAll(); } catch (e) { return; }
+      ciz();
+      haberVer();
+    });
     /* Uygulama acik kalip gun degisirse */
     document.addEventListener("visibilitychange", function () { if (!document.hidden && hkYerelUid() === _uid) ciz(); });
   }
@@ -257,14 +266,41 @@ var TekrarModule = (function () {
     if (!window._fbDb) return;
     bagla();
     var uid = hkYerelUid();
-    if (uid !== _uid) { _liste = []; _uid = uid; ciz(true); }
+    if (uid !== _uid) { _liste = []; _uid = uid; _hazir = false; ciz(true); }
     try {
       var p = await Promise.all([fbRtdbOku("tekrarlar"), KategorilerDB.getAll()]);
       if (hkYerelUid() !== uid || _mesgul) return;
       _liste = normalize(p[0]);
       _kat = p[1];
+      _hazir = true;
     } catch (e) { console.error("[Tekrar] yukle", e); return; }
     ciz();
+    haberVer();
+  }
+
+  /** Birikim ekranindan kayit acar: { kategori, tutar, aciklama, gun, baslangic }. Kimligini, acilamazsa null dondurur. */
+  async function ekle(y) {
+    if (!_hazir) return null;
+    _kat = await KategorilerDB.getAll();
+    var ayniAd = _kat.filter(function (x) { return HKKategori.canonicalEtiket(x.grup, x.ad) === y.kategori; });
+    var k = ayniAd.find(function (x) { return x.tip === "gider"; }) || ayniAd[0];
+    if (!k) return null;
+    var t = { id: "tk" + hkYeniId(), tip: "gider", katId: k.id, kategori: y.kategori, tutar: y.tutar, aciklama: y.aciklama, gun: y.gun, baslangic: y.baslangic };
+    _liste.push(t);
+    await kaydet();
+    ciz(true);
+    return t.id;
+  }
+  async function kaldir(id) {
+    _liste = _liste.filter(function (t) { return t.id !== id; });
+    await kaydet();
+    ciz(true);
+  }
+  async function duzenle(id) {
+    await modalAc();
+    if (!bul(id)) return;
+    form(bul(id));
+    $("tk-form-baslik").scrollIntoView({ block: "start" });
   }
 
   /** Silinecek kategoriyi kullanan tekrarlayan kayit sayisi */
@@ -281,8 +317,8 @@ var TekrarModule = (function () {
 
   /** Yaklasan odemeler kutusu icin, gorunen adiyla */
   function liste() {
-    return _liste.map(function (t) { return Object.assign({}, t, { ad: t.aciklama || kategoriAdi(t) }); });
+    return _liste.map(function (t) { return Object.assign({}, t, { ad: t.aciklama || kategoriAdi(t), kategori: kategoriAdi(t) }); });
   }
 
-  return { init: init, bekleyenler: bekleyenler, siradaki: siradaki, islemNo: islemNo, liste: liste, kategoriSayisi: kategoriSayisi, kategoriTasi: kategoriTasi, ayEkle: ayEkle, gunTarihi: gunTarihi };
+  return { init: init, hazirMi: function () { return _hazir; }, ekle: ekle, kaldir: kaldir, duzenle: duzenle, bekleyenler: bekleyenler, siradaki: siradaki, islemNo: islemNo, liste: liste, kategoriSayisi: kategoriSayisi, kategoriTasi: kategoriTasi, ayEkle: ayEkle, gunTarihi: gunTarihi };
 })();

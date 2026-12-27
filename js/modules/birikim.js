@@ -294,6 +294,40 @@ var BirikimModule = (function() {
     if(!d.kalan) return "Hedefe ulaşıldı.";
     return "Kalan <b>"+para(d.kalan)+" TL</b>"+(d.gecti?' · <em class="bk-eksi">Hedef tarihi geçti</em>':d.ay?" · "+(d.ay===1?"bu ay":d.ay+" ay boyunca ayda")+" <b>"+para(d.aylik)+" TL</b> gerekiyor":"");
   }
+  /* —— Düzenli birikim: İşlemler'deki "Tekrarlayan" kayıtlarıdır, burada ayrıca saklanmaz —— */
+  function tekrarVar(){return typeof TekrarModule!=="undefined"&&TekrarModule.hazirMi();}
+  function duzenliler(ad){
+    if(!tekrarVar()) return [];
+    return TekrarModule.liste().filter(function(t){
+      var k=t.tip==="gider"&&islemBirikimKalem(t);
+      return k&&kalemEsit(k.ad,ad);
+    });
+  }
+  function duzenliToplam(l){return kurus(l.reduce(function(t,x){return t+x.tutar;},0));}
+  /** Kayıt tarihinden sonraki soruların başlayacağı ay. Eski tarihli kayıtta geçmiş aylar sorulmaz. */
+  function duzenliBaslangic(tarih,b){
+    if(tarih>b) return tarih.slice(0,7);
+    var ay=TekrarModule.ayEkle(tarih.slice(0,7),1);
+    return ay<b.slice(0,7)?b.slice(0,7):ay;
+  }
+  function duzenliHtml(l){
+    var b=bugun();
+    return l.map(function(t){
+      var bekleyen=TekrarModule.bekleyenler([t],b)[0];
+      return '<p class="bk-deger-not bk-duzenli"><span>Her ayın '+t.gun+'. günü <b>'+para(t.tutar)+' TL</b> · '+
+        (bekleyen?'<em class="bk-eksi">'+tarihFmt(bekleyen.tarih)+' ekleme bekliyor</em>':"sıradaki "+tarihFmt(TekrarModule.siradaki(t,b)))+'</span>'+
+        (bekleyen?'<button type="button" class="bk-link" data-is="bekleyen">İşlemler’de ekle ›</button>':'<button type="button" class="bk-link" data-is="duzenli" data-id="'+esc(t.id)+'">Düzenle</button>')+'</p>';
+    }).join("");
+  }
+  /** Hedef ile düzenli birikimin karşılaştırması */
+  function amacDuzenliHtml(ad,d,l){
+    if(!d.kalan||!tekrarVar()) return "";
+    var ayda=duzenliToplam(l);
+    if(!l.length) return d.aylik?'<button type="button" class="bk-link" data-is="amac-duzenli" data-kalem="'+esc(ad)+'">Her ay '+para(d.aylik)+' TL ayır ›</button>':"";
+    if(d.aylik) return '<p class="bk-deger-not">'+(ayda<d.aylik-0.009?'Düzenli birikim hedef için ayda <em class="bk-eksi">'+para(d.aylik-ayda)+' TL</em> eksik.':"Düzenli birikim hedefe yetiyor.")+'</p>';
+    var ay=Math.ceil(kurus(d.kalan)/ayda-1e-9);
+    return '<p class="bk-deger-not">Ayda '+para(ayda)+' TL ile hedefe yaklaşık '+ay+' ayda ulaşılır.</p>';
+  }
   /** İki cihaz aynı anda yazdıysa sonuncusu geçerlidir. */
   function sonYazilan(liste,ad){
     return liste.filter(function(x){return kalemEsit(x.kalem,ad);}).sort(function(a,b){return b.zaman-a.zaman;})[0]||null;
@@ -768,13 +802,14 @@ var BirikimModule = (function() {
       if(i.tarih&&i.tarih.indexOf(ay)===0) buay+=donemTutari(i);
     });
     buay=kurus(buay);
-    var donusen=donusenTutar(ad),alt=[];
+    var donusen=donusenTutar(ad),alt=[],duzenli=duzenliler(ad);
     if(o.guncel>0.009&&artiToplam>0) alt.push("Payı %"+Math.round(o.guncel/artiToplam*100));
     var amac=amacBul(ad),durum=amac&&amacDurum(amac,o.guncel);
     if(amac) alt.push(durum.kalan?"Hedef %"+durum.yuzde:"Hedefe ulaşıldı");
     if(o.deger) alt.push(kazancHtml(o.kazanc,o.yatirilan));
     if(donusen>0.009) alt.push(para(donusen)+" TL → "+esc(donusumHedefAdlari(ad).join(", ")));
     else if(Math.abs(buay)>0.009) alt.push("bu ay "+isaretli(buay));
+    if(duzenli.length) alt.push("Her ay "+para(duzenliToplam(duzenli)));
     if(!alt.length) alt.push(liste.length?"Bu ay hareket yok":"Kayıt yok");
     var h='<details class="bk-kalem" data-kalem="'+esc(key)+'"'+(_acik[key]?" open":"")+'><summary>';
     h+='<i class="bk-nokta" style="background:'+(renk||"var(--border-light)")+'"></i>';
@@ -789,6 +824,8 @@ var BirikimModule = (function() {
     h+='</div>';
     if(o.deger) h+='<p class="bk-deger-not">Net yatırılan <b>'+para(o.bakiye)+' TL</b> · Değer '+tarihFmt(o.deger.tarih)+' tarihinde yazıldı</p>';
     if(amac) h+='<p class="bk-deger-not">Hedef <b>'+para(amac.tutar)+' TL</b>'+(amac.tarih?" · "+tarihFmt(amac.tarih):"")+"<br>"+amacMetni(amac,o.guncel)+'</p>';
+    h+=duzenliHtml(duzenli);
+    if(amac) h+=amacDuzenliHtml(ad,durum,duzenli);
     h+=donusumHikayeHtml(ad)+donusumGittiHtml(ad);
     if(liste.length){
       var gorunen=_tumKayit[key]?liste:liste.slice(0,8);
@@ -809,7 +846,7 @@ var BirikimModule = (function() {
       if(o.deger){degerli++;kazanc=kurus(kazanc+o.kazanc);yatirilan+=o.yatirilan;}
       if(b>0.009) artiToplam+=b;
     });
-    var dolu=adlar.filter(function(ad){return Math.abs(bakiyeler[ad])>0.009||amacBul(ad);})
+    var dolu=adlar.filter(function(ad){return Math.abs(bakiyeler[ad])>0.009||amacBul(ad)||duzenliler(ad).length;})
       .sort(function(a,b){return bakiyeler[b]-bakiyeler[a]||a.localeCompare(b,"tr");});
     var bos=adlar.filter(function(ad){return dolu.indexOf(ad)<0;}).sort(function(a,b){
       return kalemler[b].length-kalemler[a].length||a.localeCompare(b,"tr");
@@ -881,6 +918,7 @@ var BirikimModule = (function() {
     h+='<div class="field-group"><label class="field-label" for="bk-inp-aciklama">Açıklama</label>';
     h+='<input type="text" id="bk-inp-aciklama" class="field-input" placeholder="İsteğe bağlı" maxlength="100" autocomplete="off"/></div>';
     h+='<label class="bk-isle"><input type="checkbox" id="bk-inp-isle"/><span><b>İşlemler’e de yaz</b><i id="bk-isle-not"></i></span></label>';
+    h+='<label class="bk-isle" id="bk-tekrar-kutu"><input type="checkbox" id="bk-inp-tekrar"/><span><b>Her ay tekrarla</b><i id="bk-tekrar-not"></i></span></label>';
     h+='<p class="tk-hata" id="bk-hata" role="alert"></p></div><div class="modal-footer">';
     h+='<button type="button" class="btn-danger hidden" id="bk-sil">Sil</button><button type="button" class="btn-secondary" id="bk-iptal">İptal</button>';
     h+='<button type="button" class="btn-primary" id="bk-kaydet">Ekle</button></div></div></div>';
@@ -990,6 +1028,14 @@ var BirikimModule = (function() {
     if(is==="koy"||is==="cek") kayitModalAc({yon:is,kalem:kalem});
     else if(is==="deger") degerModalAc(kalem);
     else if(is==="amac") amacModalAc(kalem);
+    else if(is==="duzenli") TekrarModule.duzenle(b.dataset.id);
+    else if(is==="bekleyen"){if(islemlerModulu()) IslemlerModule.bekleyenGoster();}
+    else if(is==="amac-duzenli"){
+      /* Gereken tutar gelecek aydan başlayarak bulunur; hedef bu aydaysa bugün */
+      var a=amacBul(kalem),d=amacDurum(a,kalemOzet(kalem,tumKalemler()[kalem]).guncel),bg=bugun();
+      kayitModalAc({yon:"koy",kalem:kalem,tekrar:true,tutar:d.aylik,
+        tarih:a.tarih.slice(0,7)===bg.slice(0,7)?bg:TekrarModule.gunTarihi(TekrarModule.ayEkle(bg.slice(0,7),1),Math.min(Number(bg.slice(8)),Number(a.tarih.slice(8))))});
+    }
     else if(is==="manuel"){
       var m=(_manuelIslemler[kalem]||[]).find(function(x){return String(x.id)===b.dataset.id;});
       if(m) kayitModalAc({yon:m.tutar<0?"cek":"koy",kalem:kalem,kayit:m});
@@ -1015,9 +1061,22 @@ var BirikimModule = (function() {
     $("bk-isle-not").textContent=$("bk-inp-isle").checked
       ?(koy?"Gider olarak eklenir, bakiyenizden düşer.":"Gelir olarak eklenir, bakiyenize döner.")
       :(koy?"Yalnızca birikimde görünür. Eskiden yatırılan para için. Değer artışını “Güncel değer” ile yazın.":"Yalnızca birikimden düşer. Düzeltme için.");
+    tekrarNotu();
+  }
+  /** Düzenli birikim İşlemler'e gider olarak yazılır; çekmede, düzenlemede ve yalnız birikimde duran kayıtta sunulmaz. */
+  function tekrarSunulur(){return _yon==="koy"&&!_duzenlenen&&$("bk-inp-isle").checked&&tekrarVar();}
+  function tekrarNotu(){
+    $("bk-tekrar-kutu").classList.toggle("hidden",!tekrarSunulur());
+    var t=$("bk-inp-tarih").value,ad=$("bk-inp-kalem").value;
+    if(!$("bk-inp-tekrar").checked||!t||!tekrarVar()){$("bk-tekrar-not").textContent="Günü gelince İşlemler’de sorulur.";return;}
+    var gun=Number(t.slice(8)),ilk=TekrarModule.gunTarihi(duzenliBaslangic(t,bugun()),gun),var_=duzenliToplam(duzenliler(ad));
+    $("bk-tekrar-not").textContent=(t>bugun()?"Şimdi kayıt eklenmez. ":"Bu kayıt şimdi eklenir. ")+
+      tarihFmt(ilk)+" tarihinden başlayarak her ayın "+gun+". günü İşlemler’de sorulur; siz “Ekle” demeden yazılmaz."+
+      (var_>0?" Bu birikimde zaten her ay "+para(var_)+" TL var, bu ayrıca eklenir.":"");
   }
   function kalemSecildi(){
     $("bk-inp-yeni").classList.toggle("hidden",$("bk-inp-kalem").value!=="__YENI__");
+    tekrarNotu();
   }
   /** kayit verilirse yalnız birikimde duran kayıt düzenlenir. */
   function kayitModalAc(o){
@@ -1030,10 +1089,11 @@ var BirikimModule = (function() {
     sec.value=secili?secili.value:sec.options[0].value;
     kalemSecildi();
     $("bk-inp-yeni").value="";
-    $("bk-inp-tutar").value=k?tutarYaz(Math.abs(k.tutar)):"";
-    $("bk-inp-tarih").value=k?k.tarih:bugun();
+    $("bk-inp-tutar").value=k?tutarYaz(Math.abs(k.tutar)):o.tutar?tutarYaz(o.tutar):"";
+    $("bk-inp-tarih").value=k?k.tarih:o.tarih||bugun();
     $("bk-inp-aciklama").value=k?k.aciklama||"":"";
     $("bk-inp-isle").checked=!k;
+    $("bk-inp-tekrar").checked=!!o.tekrar;
     $("bk-hata").textContent="";
     yonSec(o.yon);
     /* Açan dokunuş formun üstüne düşmesin */
@@ -1171,6 +1231,7 @@ var BirikimModule = (function() {
     if(!ad) return hata("Birikimin adını yazın.","bk-inp-yeni");
     if(!(tutar>0)) return hata(tutarBozuk($("bk-inp-tutar").value)?TUTAR_ANLASILMADI:"Tutar yazın.","bk-inp-tutar");
     if(!tarih) return hata("Tarih seçin.","bk-inp-tarih");
+    var tekrar=tekrarSunulur()&&$("bk-inp-tekrar").checked,ileri=tekrar&&tarih>bugun(),tekrarId=null;
     var eski=_duzenlenen,no=null;
     var eskiKayit=eski&&(_manuelIslemler[eski.kalem]||[]).find(function(x){return x.id===eski.id;});
     var yeni={id:"m"+Date.now()+"_"+Math.random().toString(36).slice(2,6),tarih:tarih,tutar:yon==="cek"?-tutar:tutar,aciklama:aciklama};
@@ -1183,24 +1244,30 @@ var BirikimModule = (function() {
     try{
       if(isle){
         var kat=await kategoriAdiGetir(ad,true);
-        no=await IslemlerDB.add({tip:yon==="cek"?"gelir":"gider",kategori:kat,tutar:tutar,aciklama:aciklama,tarih:tarih});
+        if(tekrar){
+          tekrarId=await TekrarModule.ekle({kategori:kat,tutar:tutar,aciklama:aciklama,gun:Number(tarih.slice(8)),baslangic:duzenliBaslangic(tarih,bugun())});
+          if(!tekrarId) throw new Error("tekrar acilamadi");
+        }
+        if(!ileri) no=await IslemlerDB.add({tip:yon==="cek"?"gelir":"gider",kategori:kat,tutar:tutar,aciklama:aciklama,tarih:tarih});
       }
       if(eskiKayit) manuelCikar(eski.kalem,eski.id);
       if(!isle) manuelKoy(ad,yeni);
       if(eskiKayit||!isle) await fbKaydet();
     }catch(e){
       console.error("[Birikim] kayit",e);
+      if(tekrarId) await TekrarModule.kaldir(tekrarId);
       $("bk-hata").textContent="Kaydedilemedi. Yeniden deneyin.";
       return;
     }finally{_kaydediyor=false;}
     _acik[kalemAnahtar(ad)]=true;
     kayitModalKapat();
     await tazele(isle);
-    hkGeriAlGoster(eskiKayit?"Kayıt değiştirildi":!isle?"Birikime kaydedildi":yon==="cek"?"Birikimden çekildi, İşlemler’e yazıldı":"Birikime ve İşlemler’e eklendi",async function(){
+    hkGeriAlGoster(ileri?"Düzenli birikim kuruldu":tekrar?"Birikime eklendi, her ay sorulacak":eskiKayit?"Kayıt değiştirildi":!isle?"Birikime kaydedildi":yon==="cek"?"Birikimden çekildi, İşlemler’e yazıldı":"Birikime ve İşlemler’e eklendi",async function(){
+      if(tekrarId) await TekrarModule.kaldir(tekrarId);
       if(no!==null) await IslemlerDB.delete(no);
-      else manuelCikar(ad,yeni.id);
+      else if(!isle) manuelCikar(ad,yeni.id);
       if(eskiKayit) manuelKoy(eski.kalem,eskiKayit);
-      if(eskiKayit||no===null) await fbKaydet();
+      if(eskiKayit||!isle) await fbKaydet();
       await tazele(no!==null);
     });
   }
@@ -1242,6 +1309,8 @@ var BirikimModule = (function() {
     $("bk-yon-cek").addEventListener("click",function(){yonSec("cek");});
     $("bk-inp-kalem").addEventListener("change",function(){kalemSecildi();if(this.value==="__YENI__") $("bk-inp-yeni").focus();});
     $("bk-inp-isle").addEventListener("change",isleNotu);
+    $("bk-inp-tekrar").addEventListener("change",tekrarNotu);
+    $("bk-inp-tarih").addEventListener("input",tekrarNotu);
     $("bk-kaydet").addEventListener("click",kayitKaydet);
     $("bk-sil").addEventListener("click",kayitSil);
     ["bk-inp-tutar","bk-inp-aciklama","bk-inp-yeni"].forEach(function(id){
@@ -1822,6 +1891,7 @@ var BirikimModule = (function() {
     };
     window.addEventListener("hk-kategoriler-degisti", birikimCanliYenile);
     window.addEventListener("hk-islemler-degisti", birikimCanliYenile);
+    window.addEventListener("hk-tekrar-degisti", birikimCanliYenile);
   }
 
   return{init:init, besRaporGetir:besRaporGetir, ac:ac, kalemAdDegisti:kalemAdDegisti, kayitSayisi:kayitSayisi};
