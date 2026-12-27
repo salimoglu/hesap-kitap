@@ -1691,16 +1691,20 @@ const IslemlerModule = (() => {
   function katIslemleri(k){return _islemler.filter(i=>islemKategoriEslesir(i,k.grup,k.ad));}
   function katTekrarSayisi(k){return typeof TekrarModule!=="undefined"?TekrarModule.kategoriSayisi(k.id):0;}
 
-  function katSilAc(k){
+  async function katSilAc(k){
+    /* Birikim kategorisinin islemlerde gorunmeyen kayitlari da olabilir */
+    const birikimKayit=HKKategori.isBirikimGrup(k.grup)&&typeof BirikimModule!=="undefined"?await BirikimModule.kayitSayisi(k.ad):0;
     _katSilId=k.id;
     const islemler=katIslemleri(k),tekrar=katTekrarSayisi(k);
     const parca=[];
     if(islemler.length)parca.push(islemler.length+" işlem");
     if(tekrar)parca.push(tekrar+" tekrarlayan kayıt");
-    $("kat-sil-text").textContent="“"+k.grup+" - "+k.ad+"” silinsin mi?"+(parca.length?" Bu kategoride "+parca.join(" ve ")+" var.":"");
+    if(birikimKayit)parca.push(birikimKayit+" yalnız birikimde duran kayıt");
+    $("kat-sil-text").textContent="“"+k.grup+" - "+k.ad+"” silinsin mi?"+(parca.length?" Bu kategoride "+(parca.length>2?parca[0]+", "+parca.slice(1).join(" ve "):parca.join(" ve "))+" var.":"");
     $("kat-sil-tasi").classList.toggle("hidden",!parca.length);
-    /* Hem konan hem cekilen varsa birikim disina tasinamaz: cekilen para gider kategorisinde gelir gorunurdu */
-    const ikiYon=HKKategori.isBirikimGrup(k.grup)&&islemler.some(i=>i.tip!==k.tip);
+    /* Hem konan hem cekilen varsa birikim disina tasinamaz: cekilen para gider kategorisinde gelir gorunurdu.
+       Yalniz birikimde duran kayitlar da baska gruba gecemez. */
+    const ikiYon=HKKategori.isBirikimGrup(k.grup)&&(birikimKayit>0||islemler.some(i=>i.tip!==k.tip));
     const gruplar={};
     _kategoriler.filter(x=>x.id!==k.id&&katNormKey(x.grup,x.ad)!==katNormKey(k.grup,k.ad)&&(ikiYon?HKKategori.isBirikimGrup(x.grup):x.tip===k.tip))
       .sort((a,b)=>a.grup.localeCompare(b.grup,"tr")||a.ad.localeCompare(b.ad,"tr")).forEach(x=>(gruplar[x.grup]=gruplar[x.grup]||[]).push(x));
@@ -1725,7 +1729,7 @@ const IslemlerModule = (() => {
       renderKatListe();doldurGrupSelect(_katTip);doldurGrupFilter();renderHgList("");renderList();renderKategoriOzeti();
     };
     const yeniTam=hedef?katTamEtiket(hedef.grup,hedef.ad):"",tasinan=[];
-    let tekrarGeri=()=>{};
+    let tekrarGeri=()=>{},birikimGeri=async()=>{};
     const geriAl=async()=>{
       await KategorilerDB.geriEkle(silinen);
       for(const x of tasinan){
@@ -1734,6 +1738,7 @@ const IslemlerModule = (() => {
         if(simdi&&simdi.kategori===yeniTam)await IslemlerDB.update(Object.assign({},simdi,{kategori:x.kategori}));
       }
       tekrarGeri();
+      await birikimGeri();
       await yenile();
     };
     _katSilMesgul=true;
@@ -1745,6 +1750,7 @@ const IslemlerModule = (() => {
           tasinan.push({id:i.id,kategori:i.kategori});
         }
         if(typeof TekrarModule!=="undefined")tekrarGeri=TekrarModule.kategoriTasi(silinen.id,hedef);
+        if(HKKategori.isBirikimGrup(silinen.grup)&&HKKategori.isBirikimGrup(hedef.grup)&&typeof BirikimModule!=="undefined")birikimGeri=await BirikimModule.kalemAdDegisti(silinen.ad,hedef.ad);
       }
       await KategorilerDB.delete(silinen.id);
       hkGeriAlGoster("Kategori silindi"+(tasinan.length?", "+tasinan.length+" işlem taşındı":""),geriAl);

@@ -290,6 +290,18 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   await $("kat-sil-onayla").tetikle("click");
   assert("tasimadan silindi", say("MUTFAK - Sebze") === 1 && islemler.length === toplam);
 
+  /* Birikim kategorisi tasininca yalniz birikimde duran kayitlar da tasinir */
+  var birikimTasi = [];
+  p.BirikimModule = { kayitSayisi: async function () { return 2; }, kalemAdDegisti: async function (a, b) { birikimTasi.push(a + ">" + b); return async function () { birikimTasi.push("geri"); }; } };
+  kategoriler.push({ id: 91, tip: "gider", grup: "BIRIKIM", ad: "Dolar" }, { id: 92, tip: "gider", grup: "BIRIKIM", ad: "Fonlar" });
+  await p.M.yukle({ zorla: true });
+  await yenidenAdlandir({ ad: "Dolar" }, "SIL");
+  assert("birikim kaydi yazildi, yalniz birikim hedefleri", $("kat-sil-text").textContent.indexOf("2 yalnız birikimde duran kayıt var") > 0 && $("kat-sil-hedef").innerHTML.indexOf('value="92"') > 0 && $("kat-sil-hedef").innerHTML.indexOf('value="12"') < 0, $("kat-sil-text").textContent);
+  $("kat-sil-hedef").value = "92";
+  await $("kat-sil-onayla").tetikle("click");
+  await geriAl.f();
+  assert("birikim kayitlari tasindi ve geri alindi", birikimTasi.join() === "Dolar>Fonlar,geri", birikimTasi.join());
+
   /* Bugune kopyala */
   await p.M.yukle({ zorla: true });
   await p.M.duzenle(3);

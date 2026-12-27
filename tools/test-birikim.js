@@ -24,7 +24,7 @@ var p = {
 };
 p.window = p;
 vm.createContext(p);
-["js/db.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
+["js/db.js", "js/hk-gerial.js", "js/modules/birikim.js"].forEach(function (d) { vm.runInContext(fs.readFileSync(path.join(__dirname, "..", d), "utf8"), p, { filename: d }); });
 p.KategorilerDB.getAll = async function () { return [{ id: 1, tip: "gider", grup: "BIRIKIM", ad: "Altın" }, { id: 2, tip: "gider", grup: "BIRIKIM", ad: "Fon" }]; };
 p.IslemlerDB.getAll = async function () {
   return [
@@ -51,6 +51,44 @@ function ayni(ad, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fail(ad, 
   await p.BirikimModule.kalemAdDegisti("Fon", "Yatırım Fonu");
   ayni("elle kayit yeni ada gecer", Object.keys(bulut.birikim_manuel), ["Yatırım Fonu"]);
   ayni("donusum yeni ada gecer", bulut.birikim_donusum.d.bozulan[0].kalem, "Yatırım Fonu");
+
+  /* Ayni birikime tasininca toplam degismez, geri alinca eski haline doner */
+  var once = JSON.stringify([bakiyeler(), bulut.birikim_manuel, bulut.birikim_donusum]);
+  if (await p.BirikimModule.kayitSayisi("yatırım fonu") !== 3) fail("kayit sayisi");
+  var geri = await p.BirikimModule.kalemAdDegisti("Yatırım Fonu", "Ev");
+  ayni("kaynak hedefe tasindi", bakiyeler(), { "ev": "1.200,00", "altın": "750,00" , "fon": "0,00" });
+  ayni("kendine donusum kalmaz", bulut.birikim_donusum, null);
+  await geri();
+  ayni("tasima geri alindi", JSON.stringify([bakiyeler(), bulut.birikim_manuel, bulut.birikim_donusum]), once);
+
+  /* Adinda anahtara yazilamayan isaret olan birikim de buluta gider */
+  geri = await p.BirikimModule.kalemAdDegisti("Yatırım Fonu", "ABD/Euro %50 A.Ş.");
+  ayni("anahtar kodlandi", Object.keys(bulut.birikim_manuel), ["ABD%2FEuro %50 A%2EŞ%2E"]);
+  await p.BirikimModule.init();
+  ayni("ad cozuldu", bakiyeler()["abd/euro %50 a.ş."], "200,00");
+  await geri();
+
+  /* Donusumdeki deger artisi ve eklenen para o ay biriktirilmis sayilmaz */
+  bulut.birikim_donusum.d.tarih = "2026-01-25";
+  bulut.birikim_manuel["Yatırım Fonu"].push({ id: "m9", tarih: "2026-01-10", tutar: 50 });
+  await p.BirikimModule.init();
+  ocak = kutu.innerHTML.split('data-donem="2026-01"')[1].split("</details>")[0];
+  if (ocak.indexOf('bk-donem-tl">800,00<') < 0 || ocak.indexOf(">%15<") < 0 || ocak.indexOf("<b>800,00</b>") < 0) fail("donem toplami", ocak);
+  bulut.birikim_manuel["Yatırım Fonu"].pop();
+
+  /* Baska cihazda silinen kayit geri gelmez; okuma basarisizsa cihazdaki kopya kalir */
+  var okundu = false, silinen = bulut.birikim_donusum;
+  p.HK_KUYRUK = { okunduMu: function () { return okundu; } };
+  bulut.birikim_donusum = null;
+  await p.BirikimModule.init();
+  ayni("okunamadiysa donusum kalir", bakiyeler().ev, "1.000,00");
+  okundu = true;
+  ls["hk-birikim-bes"] = JSON.stringify([{ id: "b", ad: "Silinen", aylik: 5 }]);
+  Object.keys(ls).forEach(function (k) { if (k.indexOf("hk-birikim-bes") === 0) ls[k] = ls["hk-birikim-bes"]; });
+  await p.BirikimModule.init();
+  if (bulut.birikim_donusum !== null || bakiyeler().ev || kutu.innerHTML.indexOf("Silinen") > 0) fail("silinen kayit geri geldi", bakiyeler());
+  bulut.birikim_donusum = silinen;
+  await p.BirikimModule.init();
 
   /* Bulut okunamazsa eldeki kayitlar bosaltilmaz */
   p.fbRtdbOku = async function () { throw new Error("ag"); };
