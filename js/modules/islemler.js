@@ -19,6 +19,9 @@ const IslemlerModule = (() => {
   let _hgMesgul=false;
   let _hgGun=""; /* hizli giris tarihinin en son bugune cekildigi gun */
   let _ozetCache=null,_gorunumKatCache={},_birikimAdCache={},_listRenderToken=0;
+  /* Uzun listede once son aylar cizilir, eskiler yukari kaydirdikca eklenir */
+  const LISTE_PARCA=300;
+  let _listeImza=null,_listeBasAy="",_listeEskiEkle=null;
   const $=id=>document.getElementById(id);
 
   function normKatStr(s){return String(s||"").replace(/\s+/g," ").trim();}
@@ -161,11 +164,14 @@ const IslemlerModule = (() => {
     return normKatStr(a).toLocaleUpperCase("tr") === normKatStr(b).toLocaleUpperCase("tr");
   }
 
-  function para(s){var n=Number(s);if(!isFinite(n))n=0;return n.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});}
+  /* Tek bicimlendirici: toLocaleString her cagride yenisini kurar, uzun listede saniyeler surer */
+  const PARA_BICIM=new Intl.NumberFormat("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  function para(s){var n=Number(s);if(!isFinite(n))n=0;return PARA_BICIM.format(n);}
   function tutarSayi(v){var n=parseFloat(v);return isFinite(n)?n:0;}
   function tarihSaat(t){if(!t)return"";const[y,m,d]=t.split("-");return d+"."+m+"."+y;}
   function bugun(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-  function esc(s){const d=document.createElement("div");d.textContent=s||"";return d.innerHTML;}
+  const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+  function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return ESC[c];});}
 
   const AYLAR_TR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 
@@ -1094,11 +1100,12 @@ const IslemlerModule = (() => {
 
   function listeVeOzetGuncelle(){
     var l=$("islem-list");
-    var top=l?l.scrollTop:0;
+    var top=l?l.scrollTop:0,imza=_listeImza;
     renderList();
     renderKategoriOzeti();
     l=$("islem-list");
-    if(l)l.scrollTop=Math.min(top,Math.max(0,l.scrollHeight-l.clientHeight));
+    /* Yalniz son aylar cizildiyse renderList en alta indi */
+    if(l&&!(_listeEskiEkle&&imza!==_listeImza))l.scrollTop=Math.min(top,Math.max(0,l.scrollHeight-l.clientHeight));
   }
 
   async function yukle(opt){
@@ -1133,6 +1140,7 @@ const IslemlerModule = (() => {
     var token=++_listRenderToken;
     requestAnimationFrame(function(){
       if(token!==_listRenderToken)return;
+      if(altaKaydir)_listeImza=null;
       renderList();
       requestAnimationFrame(function(){
         var l=$("islem-list");
@@ -1144,8 +1152,8 @@ const IslemlerModule = (() => {
     });
   }
 
-  function renderSummary(){
-    const t=islemToplam(filtreliIslemler()),tumu=$("filter-ay").value==="hepsi";
+  function renderSummary(items){
+    const t=islemToplam(items||filtreliIslemler()),tumu=$("filter-ay").value==="hepsi";
     /* Tek ayda bu yalniz o ayin farkidir; bakiye devirle birlikte listenin altinda */
     $("total-net-ad").textContent=tumu?"Net Bakiye":t.bk?"Kalan":"Net";
     $("total-gider-ad").textContent=t.bk?"Harcama":"Gider";
@@ -1176,10 +1184,10 @@ const IslemlerModule = (() => {
   function aramaUyar(islem,sozcukler){
     if(!sozcukler.length)return true;
     var metin=hkFoldTr(gorunumKategori(islem.kategori)+" "+(islem.aciklama||""));
-    var tutar=para(islem.tutar),tarih=tarihSaat(islem.tarih);
     return sozcukler.every(function(s){
       if(metin.indexOf(s)>=0)return true;
       if(!/^\d[\d.,]*$/.test(s))return false;
+      var tutar=para(islem.tutar),tarih=tarihSaat(islem.tarih);
       return tutar.indexOf(s)===0||tutar.replace(/\./g,"").indexOf(s)===0||
         (s.indexOf(".")>0&&(tarih.indexOf(s)===0||tarih.slice(3).indexOf(s)===0));
     });
@@ -1298,9 +1306,11 @@ const IslemlerModule = (() => {
     const items=filtreliIslemler();
     $("aralik-kutu").classList.toggle("hidden",!tarihAraligi());
     guncelleKolBaslikAy();
-    renderSummary();
+    renderSummary(items);
     var sayi=$("islem-ara-sayi");if(sayi)sayi.textContent=_arama.length?items.length+" sonuç":"";
+    _listeEskiEkle=null;
     if(!items.length){
+      _listeImza=null;
       liste.innerHTML=bosListeHtml();
       return;
     }
@@ -1318,13 +1328,14 @@ const IslemlerModule = (() => {
       if(!gruplar[k])gruplar[k]=[];
       gruplar[k].push(it);
     }
-    var parts=[],devirYazildi=false;
-    for(const [key,grup] of Object.entries(gruplar)){
+    var aylar=Object.keys(gruplar);
+    function ayHtml(sira){
+      const key=aylar[sira],grup=gruplar[key],parts=[];
       const[y,m]=key.split("-");
       var ayBaslik=key==="0000-00"?"Tarihsiz":((AYLAR_TR[parseInt(m,10)-1]||"")+" "+y);
       parts.push("<div class=\"islem-grup-baslik\">"+ayBaslik+"</div>");
-      if(devir!==null&&!devirYazildi){
-        devirYazildi=true; /* aralik birden cok aya yayilabilir: devir yalniz basta */
+      /* aralik birden cok aya yayilabilir: devir yalniz basta */
+      if(devir!==null&&sira===0){
         parts.push("<div class=\"islem-devir\"><span>"+devirOnce()+" devir</span><b>"+para(devir)+"</b></div>");
       }
       for(var j=0;j<grup.length;j++){
@@ -1332,13 +1343,45 @@ const IslemlerModule = (() => {
         parts.push(rowHtml(row,gorBak[row.id]));
       }
       parts.push("<div class=\"islem-ay-ozet\"><span>"+ayBaslik+":</span>"+toplamSatirHtml(islemToplam(grup),"ao")+"</div>");
+      return parts.join("");
     }
-    if(Object.keys(gruplar).length){
+    /** son'dan geriye, en az LISTE_PARCA satir tutan ilk ay */
+    function geriSay(son){
+      for(var n=0;son>0&&n<LISTE_PARCA;)n+=gruplar[aylar[--son]].length;
+      return son;
+    }
+    function eskiDugme(ilk){
+      for(var n=0,i=0;i<ilk;i++)n+=gruplar[aylar[i]].length;
+      return n?'<button type="button" class="islem-daha" id="islem-daha">Daha eski '+n.toLocaleString("tr-TR")+' işlem</button>':"";
+    }
+    function aylarHtml(bas,son){
+      for(var h=eskiDugme(bas),i=bas;i<son;i++)h+=ayHtml(i);
+      return h;
+    }
+    /* Ayni filtrede yenilenince acilmis aylar acik kalir; filtre degisince sondan baslar */
+    var imza=JSON.stringify([$("filter-type").value,$("filter-ay").value,$("filter-grup").value,tarihAraligi(),_listeKatFiltre,_arama]);
+    var yeniFiltre=imza!==_listeImza,ilk=yeniFiltre?geriSay(aylar.length):aylar.findIndex(function(k){return k>=_listeBasAy;});
+    if(ilk<0)ilk=geriSay(aylar.length);
+    _listeImza=imza;
+    _listeBasAy=ilk?aylar[ilk]:"";
+    var parts=[aylarHtml(ilk,aylar.length)];
+    if(aylar.length){
       var genel=islemToplam(items),gNet=genel.kalan;
       if(devir!==null)parts.push("<div class=\"islem-genel-toplam\"><span class=\"gt-lbl\">BAKİYE:</span><span class=\"gt-lbl\">Devir "+para(devir)+"</span><span class=\"gt-sep\">"+(gNet<0?"&#8722;":"+")+"</span><span class=\"gt-lbl\">"+para(Math.abs(gNet))+"</span><span class=\"gt-sep\">=</span><span class=\"gt-val\">"+para(devir+gNet)+"</span></div>");
       else parts.push("<div class=\"islem-genel-toplam\"><span class=\"gt-lbl\">TOPLAM:</span>"+toplamSatirHtml(genel,"gt")+"</div>");
     }
     liste.innerHTML=parts.join("");
+    if(!ilk)return;
+    if(yeniFiltre)liste.scrollTop=liste.scrollHeight;
+    _listeEskiEkle=function(){
+      var son=ilk,alttan=liste.scrollHeight-liste.scrollTop,d=$("islem-daha");
+      ilk=geriSay(son);
+      _listeBasAy=ilk?aylar[ilk]:"";
+      if(!ilk)_listeEskiEkle=null;
+      if(d)d.remove();
+      liste.insertAdjacentHTML("afterbegin",aylarHtml(ilk,son));
+      liste.scrollTop=liste.scrollHeight-alttan; /* bakilan satir yerinde kalsin */
+    };
   }
 
   /** Ekrandaki liste, ayni filtreyle */
@@ -2017,7 +2060,9 @@ const IslemlerModule = (() => {
     var islemListe=$("islem-list");
     if(islemListe&&!islemListe._hkDelegasyon){
       islemListe._hkDelegasyon=true;
+      islemListe.addEventListener("scroll",function(){if(_listeEskiEkle&&islemListe.scrollTop<400)_listeEskiEkle();},{passive:true});
       islemListe.addEventListener("click",function(e){
+        if(e.target.closest("#islem-daha")){if(_listeEskiEkle)_listeEskiEkle();return;}
         /* Satirin kendisi de duzenlemeyi acar: telefonda satir dugmeleri yok */
         var btn=e.target.closest(".row-action-btn"),row=e.target.closest(".islem-row");
         if(!row)return;

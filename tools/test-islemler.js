@@ -24,7 +24,8 @@ function oge(id) {
     tetikle: function (ad, e) { return Promise.all((olay[ad] || []).map(function (f) { return f(e || {}); })); },
     setAttribute: function () {}, getAttribute: function () { return null; }, focus: function () {}, blur: function () {}, select: function () {},
     appendChild: function (c) { if (c.value !== undefined) o.options.push(c); }, remove: function (i) { o.options.splice(i, 1); }, add: function (c) { o.options.push(c); },
-    querySelector: function () { return oge(""); }, querySelectorAll: function () { return []; }, closest: function () { return null; }, contains: function () { return false; }
+    querySelector: function () { return oge(""); }, querySelectorAll: function () { return []; }, closest: function () { return null; }, contains: function () { return false; },
+    insertAdjacentHTML: function (yer, h) { ic = h + ic; }
   };
   Object.defineProperty(o, "innerHTML", { get: function () { return ic; }, set: function (v) { ic = v; o.options = []; } });
   Object.defineProperty(o, "textContent", {
@@ -330,6 +331,28 @@ function ozetKategori(tip, kat) { $("islem-kat-ozet-scroll")._iozOnKatIslem(tip,
   await sec("filter-ay", "aralik");
   await $("aralik-kapat").tetikle("click");
   assert("aralik kalkti", $("filter-ay").value === "hepsi" && satirSayisi() === 5 && $("aralik-kutu").classList.contains("hidden"));
+
+  /* Uzun liste: once son aylar, eskiler kaydirdikca; toplam ve bakiye hep tam */
+  islemler.length = 0;
+  for (var n = 0; n < 1000; n++) {
+    var ay = Math.floor(n / 100);
+    islemler.push({ id: n + 1, tip: "gelir", kategori: "MUTFAK - Market", tutar: 1, tarih: "2026-" + String(ay + 1).padStart(2, "0") + "-05", aciklama: ay === 0 ? "eski" : "" });
+  }
+  await p.M.yukle({ zorla: true, altaKaydir: true });
+  assert("yalniz son aylar", satirSayisi() === 300 && liste().indexOf("Daha eski 700 işlem") > 0 && liste().indexOf("Ağustos 2026") > 0 && liste().indexOf("Temmuz 2026") < 0, satirSayisi());
+  assert("toplam tam", $("total-gelir").textContent === "1.000,00" && liste().indexOf("gt-val'>1.000,00") > 0 && liste().indexOf('islem-bakiye-col">701,00') > 0);
+  $("islem-list").scrollTop = 500;
+  await $("islem-list").tetikle("scroll");
+  assert("yukari yaklasmadan eklenmez", satirSayisi() === 300);
+  $("islem-list").scrollTop = 0;
+  await $("islem-list").tetikle("scroll");
+  assert("eskiler eklendi", satirSayisi() === 600 && liste().indexOf("Daha eski 400 işlem") >= 0, satirSayisi());
+  $("islem-list").scrollHeight = 5000; $("islem-list").scrollTop = 1000;
+  await p.M.yukle({ zorla: true });
+  assert("yenilemede acik kaldi", satirSayisi() === 600, satirSayisi());
+  $("islem-ara").value = "eski";
+  await $("islem-ara").tetikle("keydown", { key: "Enter" });
+  assert("arama cizilmeyenleri de bulur", satirSayisi() === 100 && liste().indexOf("Daha eski") < 0, satirSayisi());
 
   if (!process.exitCode) console.log("islemler ekrani tamam");
 })().catch(function (e) { console.error("FAIL", e); process.exitCode = 1; });
